@@ -1,0 +1,215 @@
+extends Node3D
+
+const Warehouse = preload("res://warehouse.gd")
+const Door = preload("res://warehouse_door.gd")
+const Layout = preload("res://warehouse_layout.gd")
+const Explorer = preload("res://player.gd")
+const Overlay = preload("res://hud.gd")
+const ScreenStyle = preload("res://warehouse_screen.tscn")
+
+const INTERACTION_DISTANCE := 2.55
+const DROP_DISTANCE := 0.92
+const SPAWN := Vector3(0, 0.04, 3.14)
+
+var _warehouse: Warehouse
+var _player: Explorer
+var _hud: Overlay
+var _target: Object
+var _carried: StaticBody3D
+var _delivered: Array[StaticBody3D] = []
+var _camera_index := -1
+var _last_camera := 0
+var _completed := false
+var _started_at: int
+var _message := ""
+var _message_until := 0
+var _drop_shape := BoxShape3D.new()
+
+
+func _ready() -> void:
+	_drop_shape.size = Vector3(0.63, 0.44, 0.53)
+	_warehouse = Warehouse.new()
+	_warehouse.name = "Warehouse"
+	add_child(_warehouse)
+	_warehouse.build()
+
+	_player = Explorer.new()
+	_player.name = "Explorer"
+	_player.position = SPAWN
+	add_child(_player)
+
+	add_child(ScreenStyle.instantiate())
+	_hud = Overlay.new()
+	_hud.layer = 2
+	add_child(_hud)
+	_hud.setup(_warehouse.camera_rooms)
+	_update_tasks()
+
+	_player.capture_mouse()
+	_started_at = Time.get_ticks_msec()
+
+
+func _physics_process(_delta: float) -> void:
+	if _completed or _camera_index >= 0:
+		return
+
+	var position_2d := Vector2(_player.position.x, _player.position.z)
+	if _carried != null and Warehouse.DELIVERY_PAD.has_point(position_2d):
+		_deliver()
+		if _completed:
+			return
+
+	_target = _look_target()
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	_hud.exploration(_warehouse.room_name_at(_player.position), _player.flashlight.visible, _warehouse.facility_lights_on, captured)
+	var message := ""
+	if captured:
+		message = _interaction_hint()
+		if message.is_empty() and Time.get_ticks_msec() < _message_until:
+			message = _message
+	_hud.prompt(message)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _completed:
+		if event.is_action_pressed("restart"):
+			get_tree().reload_current_scene()
+		return
+
+	if event.is_action_pressed("facility_lights"):
+		var enabled := not _warehouse.facility_lights_on
+		_warehouse.set_facility_lights(enabled)
+		_player.near_visibility.visible = not enabled
+		if _camera_index >= 0:
+			_select_camera(_camera_index)
+		return
+
+	if _camera_index >= 0:
+		if event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
+			_leave_monitor()
+		elif event is InputEventKey and event.pressed and not event.echo:
+			var slot := int(event.physical_keycode) - KEY_1
+			if slot >= 0 and slot < _warehouse.cameras.size():
+				_select_camera(slot)
+		return
+
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_player.capture_mouse()
+		return
+
+	if event.is_action_pressed("ui_cancel"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event.is_action_pressed("flashlight"):
+		_player.flashlight.visible = not _player.flashlight.visible
+	elif event.is_action_pressed("drop_item") and _carried != null:
+		_drop()
+	elif event.is_action_pressed("interact"):
+		_interact()
+
+
+func _look_target() -> Object:
+	var camera := _player.camera
+	var origin := camera.global_position
+	var end := origin - camera.global_transform.basis.z * INTERACTION_DISTANCE
+	var query := PhysicsRayQueryParameters3D.create(origin, end, 1, [_player.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(query).get("collider")
+
+
+func _interaction_hint() -> String:
+	if _target is Door and not _target.is_open:
+		return "E   打开滑门"
+	if _target == _warehouse.console:
+		return "E   查看监控"
+	if _warehouse.objectives.has(_target):
+		if _carried != null:
+			return "双手已占用   ·   按 G 放下"
+		return "E   拾取 " + String(_target.get_meta("title"))
+	return ""
+
+
+func _interact() -> void:
+	if _target is Door:
+		_target.open()
+		return
+	if _target == _warehouse.console:
+		_player.active = false
+		_select_camera(_last_camera)
+	elif _carried == null and _warehouse.objectives.has(_target):
+		_pick_up(_target as StaticBody3D)
+
+
+func _select_camera(index: int) -> void:
+	_camera_index = index
+	_last_camera = index
+	_warehouse.cameras[index].make_current()
+	_hud.monitor(index, Layout.ROOMS[_warehouse.camera_rooms[index]], _warehouse.facility_lights_on)
+	_hud.prompt("")
+
+
+func _leave_monitor() -> void:
+	_camera_index = -1
+	_player.camera.make_current()
+	_player.active = true
+
+
+func _pick_up(item: StaticBody3D) -> void:
+	_carried = item
+	_carried.hide()
+	_carried.collision_layer = 0
+	_player.held_box.material_override = _carried.get_meta("surface")
+	_player.held_box.show()
+	_update_tasks()
+	_notify("带回交接区的绿色地垫")
+
+
+func _drop() -> void:
+	var origin := _player.global_position + Vector3.UP * 0.24
+	var destination := origin - _player.global_transform.basis.z * DROP_DISTANCE
+	var space := get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.create(origin, destination, 1, [_player.get_rid()])
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _drop_shape
+	query.transform = Transform3D(Basis.IDENTITY, Vector3(destination.x, 0.23, destination.z))
+	query.collision_mask = 1
+	query.exclude = [_player.get_rid()]
+	if not space.intersect_ray(ray).is_empty() or not space.intersect_shape(query, 1).is_empty():
+		_notify("这里空间不足，找一块空地再放下")
+		return
+	_carried.global_position = Vector3(destination.x, 0.23, destination.z)
+	_carried.collision_layer = 1
+	_carried.show()
+	_clear_carry()
+
+
+func _deliver() -> void:
+	var title := String(_carried.get_meta("title"))
+	_delivered.append(_carried)
+	_clear_carry()
+	if _delivered.size() == _warehouse.objectives.size():
+		_completed = true
+		_player.active = false
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_hud.finish(int((Time.get_ticks_msec() - _started_at) / 1000.0))
+	else:
+		_notify(title + " 已交付")
+
+
+func _clear_carry() -> void:
+	_carried = null
+	_player.held_box.hide()
+	_update_tasks()
+
+
+func _update_tasks() -> void:
+	var checklist: Array[String] = []
+	for item: StaticBody3D in _warehouse.objectives:
+		var state := "已交付" if _delivered.has(item) else "待交付"
+		checklist.append("%s   %s" % [state, item.get_meta("title")])
+	var held_title := String(_carried.get_meta("title")) if _carried != null else ""
+	_hud.tasks(_delivered.size(), _warehouse.objectives.size(), held_title, "\n".join(checklist))
+
+
+func _notify(message: String) -> void:
+	_message = message
+	_message_until = Time.get_ticks_msec() + 2700

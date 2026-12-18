@@ -1,0 +1,8 @@
+# Godot editor cache
+.godot/
+
+# Local toolchain and downloads
+.tools/
+
+# Exported builds
+builds/
