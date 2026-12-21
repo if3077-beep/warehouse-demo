@@ -11,6 +11,8 @@ const INTERACTION_DISTANCE := 2.55
 const DROP_DISTANCE := 0.92
 const SPAWN := Vector3(0, 0.04, 3.14)
 
+@export var generation_seed: int = -1
+
 var _warehouse: Warehouse
 var _player: Explorer
 var _hud: Overlay
@@ -31,7 +33,8 @@ func _ready() -> void:
 	_warehouse = Warehouse.new()
 	_warehouse.name = "Warehouse"
 	add_child(_warehouse)
-	_warehouse.build()
+	_warehouse.build(Layout.new(generation_seed))
+	print("Warehouse seed: ", _warehouse.layout.seed_value)
 
 	_player = Explorer.new()
 	_player.name = "Explorer"
@@ -42,7 +45,7 @@ func _ready() -> void:
 	_hud = Overlay.new()
 	_hud.layer = 2
 	add_child(_hud)
-	_hud.setup(_warehouse.camera_rooms)
+	_hud.setup(_warehouse.layout)
 	_update_tasks()
 
 	_player.capture_mouse()
@@ -60,26 +63,26 @@ func _physics_process(_delta: float) -> void:
 			return
 
 	_target = _look_target()
+	_player.set_local_mist(_warehouse.has_local_mist(_player.position))
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_hud.exploration(_warehouse.room_name_at(_player.position), _player.flashlight.visible, _warehouse.facility_lights_on, captured)
 	var message := ""
 	if captured:
-		message = _interaction_hint()
-		if message.is_empty() and Time.get_ticks_msec() < _message_until:
-			message = _message
+		message = _message if Time.get_ticks_msec() < _message_until else _interaction_hint()
 	_hud.prompt(message)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("restart"):
+		get_tree().reload_current_scene()
+		return
 	if _completed:
-		if event.is_action_pressed("restart"):
-			get_tree().reload_current_scene()
 		return
 
 	if event.is_action_pressed("facility_lights"):
 		var enabled := not _warehouse.facility_lights_on
 		_warehouse.set_facility_lights(enabled)
-		_player.near_visibility.visible = not enabled
+		_player.set_facility_lights(enabled)
 		if _camera_index >= 0:
 			_select_camera(_camera_index)
 		return
@@ -101,7 +104,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event.is_action_pressed("flashlight"):
-		_player.flashlight.visible = not _player.flashlight.visible
+		_player.set_flashlight(not _player.flashlight.visible)
 	elif event.is_action_pressed("drop_item") and _carried != null:
 		_drop()
 	elif event.is_action_pressed("interact"):
@@ -125,6 +128,12 @@ func _interaction_hint() -> String:
 		if _carried != null:
 			return "双手已占用   ·   按 G 放下"
 		return "E   拾取 " + String(_target.get_meta("title"))
+	if _target is StaticBody3D:
+		var kind := String(_target.get_meta("asset_kind", ""))
+		if kind == "container":
+			return "已检查" if _target.get_meta("searched", false) else "E   检查 " + String(_target.get_meta("title", "容器"))
+		if kind == "equipment":
+			return "E   查看 " + String(_target.get_meta("title", "设备"))
 	return ""
 
 
@@ -137,13 +146,20 @@ func _interact() -> void:
 		_select_camera(_last_camera)
 	elif _carried == null and _warehouse.objectives.has(_target):
 		_pick_up(_target as StaticBody3D)
+	elif _target is StaticBody3D:
+		var kind := String(_target.get_meta("asset_kind", ""))
+		if kind == "container" and not _target.get_meta("searched", false):
+			_target.set_meta("searched", true)
+			_notify("只有废旧零件，未发现任务物品")
+		elif kind == "equipment":
+			_notify("设备供电正常" if _warehouse.facility_lights_on else "设备当前无供电")
 
 
 func _select_camera(index: int) -> void:
 	_camera_index = index
 	_last_camera = index
 	_warehouse.cameras[index].make_current()
-	_hud.monitor(index, Layout.ROOMS[_warehouse.camera_rooms[index]], _warehouse.facility_lights_on)
+	_hud.monitor(index, _warehouse.layout.rooms[_warehouse.layout.camera_rooms[index]], _warehouse.facility_lights_on)
 	_hud.prompt("")
 
 
@@ -158,6 +174,10 @@ func _pick_up(item: StaticBody3D) -> void:
 	_carried.hide()
 	_carried.collision_layer = 0
 	_player.held_box.material_override = _carried.get_meta("surface")
+	if _carried.has_meta("asset_mesh"):
+		_player.held_box.mesh = _carried.get_meta("asset_mesh")
+		_player.held_box.scale = Vector3(_carried.get_meta("asset_scale")) * 0.5
+		_player.held_box.position.y = -0.34
 	_player.held_box.show()
 	_update_tasks()
 	_notify("带回交接区的绿色地垫")

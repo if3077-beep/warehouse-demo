@@ -1,0 +1,378 @@
+{
+  "sources": {
+    "psx": {
+      "url": "https://bigfatcaracal.itch.io/psx-industrial-props-vol-1",
+      "version": "1.0.0",
+      "license": "CC0-1.0",
+      "sha256": "7521f8c62924d2b2e8cb6f2ddfcb97258916dd0a941f395c65df09341dacbdcb"
+    },
+    "quaternius": {
+      "url": "https://quaternius.com/packs/modularscifimegakit",
+      "version": "Standard",
+      "license": "CC0-1.0",
+      "sha256": "6fae60cf5189e44dff0bd91097f094a765acc6d57d64a85a0cc0dd56e03035e3"
+    }
+  },
+  "models": {
+    "psx_steel_door": {
+      "path": "res://art/assets/environment/doors/psx_steel_door.gltf",
+      "source": "psx",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "psx_vent_duct": {
+      "path": "res://art/assets/environment/pipes/psx_vent_duct.gltf",
+      "source": "psx",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "psx_wooden_crate": {
+      "path": "res://art/assets/props/storage/psx_wooden_crate.gltf",
+      "source": "psx",
+      "kind": "container",
+      "yaw": 0
+    },
+    "psx_military_ammo_box": {
+      "path": "res://art/assets/props/storage/psx_military_ammo_box.gltf",
+      "source": "psx",
+      "kind": "container",
+      "yaw": 0
+    },
+    "psx_metal_locker": {
+      "path": "res://art/assets/props/storage/psx_metal_locker.gltf",
+      "source": "psx",
+      "kind": "container",
+      "yaw": 0
+    },
+    "psx_filing_cabinet": {
+      "path": "res://art/assets/props/storage/psx_filing_cabinet.gltf",
+      "source": "psx",
+      "kind": "container",
+      "yaw": 0
+    },
+    "psx_dumpster": {
+      "path": "res://art/assets/props/storage/psx_dumpster.gltf",
+      "source": "psx",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "psx_metal_shelf": {
+      "path": "res://art/assets/props/storage/psx_metal_shelf.gltf",
+      "source": "psx",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "psx_wooden_pallet": {
+      "path": "res://art/assets/props/storage/psx_wooden_pallet.gltf",
+      "source": "psx",
+      "kind": "pushable",
+      "yaw": 0
+    },
+    "psx_oil_barrel_red": {
+      "path": "res://art/assets/props/industrial/psx_oil_barrel_red.gltf",
+      "source": "psx",
+      "kind": "pushable",
+      "yaw": 0
+    },
+    "psx_oil_barrel_rust": {
+      "path": "res://art/assets/props/industrial/psx_oil_barrel_rust.gltf",
+      "source": "psx",
+      "kind": "pushable",
+      "yaw": 0
+    },
+    "psx_concrete_bollard": {
+      "path": "res://art/assets/props/industrial/psx_concrete_bollard.gltf",
+      "source": "psx",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "psx_jersey_barrier": {
+      "path": "res://art/assets/props/industrial/psx_jersey_barrier.gltf",
+      "source": "psx",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "psx_road_barricade": {
+      "path": "res://art/assets/props/industrial/psx_road_barricade.gltf",
+      "source": "psx",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "psx_chainlink_fence": {
+      "path": "res://art/assets/props/industrial/psx_chainlink_fence.gltf",
+      "source": "psx",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "psx_propane_tank": {
+      "path": "res://art/assets/props/industrial/psx_propane_tank.gltf",
+      "source": "psx",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "psx_crt_monitor": {
+      "path": "res://art/assets/props/electronics/psx_crt_monitor.gltf",
+      "source": "psx",
+      "kind": "equipment",
+      "yaw": 0
+    },
+    "psx_desk_radio": {
+      "path": "res://art/assets/props/electronics/psx_desk_radio.gltf",
+      "source": "psx",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "psx_security_camera": {
+      "path": "res://art/assets/props/electronics/psx_security_camera.gltf",
+      "source": "psx",
+      "kind": "equipment",
+      "yaw": 0
+    },
+    "psx_fuse_box": {
+      "path": "res://art/assets/props/electronics/psx_fuse_box.gltf",
+      "source": "psx",
+      "kind": "equipment",
+      "yaw": 0
+    },
+    "psx_fluorescent_light": {
+      "path": "res://art/assets/props/electronics/psx_fluorescent_light.gltf",
+      "source": "psx",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "psx_pc_tower": {
+      "path": "res://art/assets/props/electronics/psx_pc_tower.gltf",
+      "source": "psx",
+      "kind": "equipment",
+      "yaw": 0
+    },
+    "psx_server_rack": {
+      "path": "res://art/assets/props/electronics/psx_server_rack.gltf",
+      "source": "psx",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "psx_street_lamp": {
+      "path": "res://art/assets/props/electronics/psx_street_lamp.gltf",
+      "source": "psx",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "psx_metal_desk": {
+      "path": "res://art/assets/props/furniture/psx_metal_desk.gltf",
+      "source": "psx",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "psx_folding_chair": {
+      "path": "res://art/assets/props/furniture/psx_folding_chair.gltf",
+      "source": "psx",
+      "kind": "pushable",
+      "yaw": 0
+    },
+    "psx_hazard_sign": {
+      "path": "res://art/assets/props/decoration/psx_hazard_sign.gltf",
+      "source": "psx",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "psx_traffic_cone": {
+      "path": "res://art/assets/props/decoration/psx_traffic_cone.gltf",
+      "source": "psx",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "psx_flashlight": {
+      "path": "res://art/assets/items/tools/psx_flashlight.gltf",
+      "source": "psx",
+      "kind": "pickup",
+      "yaw": 0
+    },
+    "psx_toolbox_red": {
+      "path": "res://art/assets/items/tools/psx_toolbox_red.gltf",
+      "source": "psx",
+      "kind": "container",
+      "yaw": 0
+    },
+    "psx_gas_can": {
+      "path": "res://art/assets/items/supplies/psx_gas_can.gltf",
+      "source": "psx",
+      "kind": "pickup",
+      "yaw": 0
+    },
+    "psx_medkit": {
+      "path": "res://art/assets/items/supplies/psx_medkit.gltf",
+      "source": "psx",
+      "kind": "pickup",
+      "yaw": 0
+    },
+    "q_wallband_straight": {
+      "path": "res://art/assets/environment/walls/q_wallband_straight.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": -90
+    },
+    "q_wallastra_straight_flat": {
+      "path": "res://art/assets/environment/walls/q_wallastra_straight_flat.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": -90
+    },
+    "q_wallastra_straight_flat_window": {
+      "path": "res://art/assets/environment/walls/q_wallastra_straight_flat_window.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": -90
+    },
+    "q_wallband_corner_square_inner": {
+      "path": "res://art/assets/environment/walls/q_wallband_corner_square_inner.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_shortwall_metalplates_straight": {
+      "path": "res://art/assets/environment/walls/q_shortwall_metalplates_straight.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": -90
+    },
+    "q_platform_darkplates": {
+      "path": "res://art/assets/environment/floors/q_platform_darkplates.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_platform_squares": {
+      "path": "res://art/assets/environment/floors/q_platform_squares.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_platform_metal": {
+      "path": "res://art/assets/environment/floors/q_platform_metal.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_topsimple_straight": {
+      "path": "res://art/assets/environment/ceilings/q_topsimple_straight.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": -90
+    },
+    "q_topcables_straight": {
+      "path": "res://art/assets/environment/ceilings/q_topcables_straight.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": -90
+    },
+    "q_topcables_corner_square_inner": {
+      "path": "res://art/assets/environment/ceilings/q_topcables_corner_square_inner.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_door_frame_square": {
+      "path": "res://art/assets/environment/doors/q_door_frame_square.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_door_frame_a": {
+      "path": "res://art/assets/environment/doors/q_door_frame_a.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_prop_vent_wide": {
+      "path": "res://art/assets/environment/pipes/q_prop_vent_wide.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_prop_pipeholder": {
+      "path": "res://art/assets/environment/pipes/q_prop_pipeholder.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_prop_cable_1": {
+      "path": "res://art/assets/environment/pipes/q_prop_cable_1.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_prop_fan_small": {
+      "path": "res://art/assets/environment/pipes/q_prop_fan_small.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_column_simple": {
+      "path": "res://art/assets/environment/structures/q_column_simple.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_column_pipes": {
+      "path": "res://art/assets/environment/structures/q_column_pipes.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_column_metalsupport": {
+      "path": "res://art/assets/environment/structures/q_column_metalsupport.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_prop_rail_2": {
+      "path": "res://art/assets/environment/structures/q_prop_rail_2.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_prop_barrel_large": {
+      "path": "res://art/assets/props/industrial/q_prop_barrel_large.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_prop_clamp": {
+      "path": "res://art/assets/props/industrial/q_prop_clamp.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_prop_accesspoint": {
+      "path": "res://art/assets/props/electronics/q_prop_accesspoint.gltf",
+      "source": "quaternius",
+      "kind": "equipment",
+      "yaw": 0
+    },
+    "q_prop_light_wide": {
+      "path": "res://art/assets/props/electronics/q_prop_light_wide.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_prop_computer": {
+      "path": "res://art/assets/props/electronics/q_prop_computer.gltf",
+      "source": "quaternius",
+      "kind": "equipment",
+      "yaw": 0
+    },
+    "q_prop_crate3": {
+      "path": "res://art/assets/props/storage/q_prop_crate3.gltf",
+      "source": "quaternius",
+      "kind": "decoration",
+      "yaw": 0
+    },
+    "q_prop_chest": {
+      "path": "res://art/assets/props/storage/q_prop_chest.gltf",
+      "source": "quaternius",
+      "kind": "container",
+      "yaw": 0
+    }
+  }
+}

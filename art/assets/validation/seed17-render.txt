@@ -1,0 +1,46 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 566.07 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 3050 Laptop GPU
+
+ATLAS 4096 / 16 bits: false / quad 0: 1
+Warehouse seed: 17
+OCCLUSION true
+IMPORT_USE { "psx_crt_monitor": 5, "psx_pc_tower": 1, "psx_desk_radio": 2, "q_wallband_straight": 21, "q_wallastra_straight_flat_window": 4, "q_prop_vent_wide": 24, "psx_vent_duct": 23, "psx_metal_desk": 4, "psx_toolbox_red": 11, "q_prop_clamp": 3, "psx_flashlight": 3, "psx_filing_cabinet": 6, "psx_folding_chair": 1, "psx_fuse_box": 22, "q_column_simple": 48, "q_prop_accesspoint": 24, "psx_metal_shelf": 14, "psx_wooden_crate": 13, "psx_military_ammo_box": 12, "q_prop_crate3": 9, "psx_gas_can": 5, "psx_metal_locker": 2, "psx_medkit": 4, "psx_oil_barrel_rust": 4, "psx_road_barricade": 2, "psx_server_rack": 3, "q_prop_computer": 3, "q_platform_darkplates": 2, "psx_wooden_pallet": 8, "q_topcables_straight": 1, "psx_fluorescent_light": 2, "q_platform_squares": 2, "psx_oil_barrel_red": 1 } batches=562 rooms=29 unique=43 caches=34
+AIM_OK b3-dark direction (0.0, -0.031357, -0.999508) near fill false fog true
+EXPOSURE b3-dark energy 4.09999990463257
+RENDER_OK b3-dark draw calls=108.0
+PERF B3 flashlight culling on avg_frame_ms=15.05 fps=66.4 draws=108.0
+PERF B3 flashlight culling off avg_frame_ms=16.68 fps=60.0 draws=423.0
+AIM_OK b3-turned direction (-0.372754, -0.080515, -0.92443) near fill false fog true
+EXPOSURE b3-turned energy 4.09999990463257
+RENDER_OK b3-turned draw calls=261.0
+AIM_OK b3-ceiling direction (0.0, 0.452426, -0.891802) near fill false fog true
+EXPOSURE b3-ceiling energy 4.09999990463257
+RENDER_OK b3-ceiling draw calls=314.0
+AIM_OK b3-off direction (0.0, -0.031357, -0.999508) near fill true fog false
+EXPOSURE b3-off energy 4.09999990463257
+RENDER_OK b3-off draw calls=107.0
+AIM_OK a6-sample direction (-0.208079, 0.016646, -0.97797) near fill false fog false
+EXPOSURE a6-sample energy 4.09999990463257
+RENDER_OK a6-sample draw calls=345.0
+PERF A6 flashlight culling on avg_frame_ms=14.98 fps=66.7 draws=345.0
+PERF A6 flashlight culling off avg_frame_ms=16.68 fps=60.0 draws=718.0
+AIM_OK a6-right direction (0.498288, -0.040338, -0.866073) near fill false fog false
+EXPOSURE a6-right energy 4.09999990463257
+RENDER_OK a6-right draw calls=422.0
+AIM_OK a6-shelf-close direction (-0.647142, -0.006776, -0.76234) near fill false fog false
+EXPOSURE a6-shelf-close energy 4.09999990463257
+RENDER_OK a6-shelf-close draw calls=277.0
+AIM_OK a6-lit direction (-0.208079, 0.016646, -0.97797) near fill false fog false
+EXPOSURE a6-lit energy 4.09999990463257
+RENDER_OK a6-lit draw calls=255.0
+PERF A6 facility avg_frame_ms=15.18 fps=65.9 draws=255.0
+AIM_OK a6-left direction (-0.81419, 0.04928, -0.578503) near fill false fog false
+EXPOSURE a6-left energy 4.09999990463257
+RENDER_OK a6-left draw calls=388.0
+AIM_OK e2-equipment direction (-0.247832, -0.002253, -0.9688) near fill false fog true
+EXPOSURE e2-equipment energy 4.09999990463257
+RENDER_OK e2-equipment draw calls=241.0
+PUSHABLE_COUNT 5
+PUSH_TEST 0.67243695259094
+RENDER_OK pushable-moved draw calls=113.0
+PUSHABLE_OK

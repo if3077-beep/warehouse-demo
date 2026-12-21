@@ -20,12 +20,12 @@ var _map: Control
 var _result: PanelContainer
 var _result_time: Label
 var _held_status: Label
-var _camera_rooms: Array[Vector2i] = []
+var _layout: Layout
 var _active_camera := -1
 
 
-func setup(rooms: Array[Vector2i]) -> void:
-	_camera_rooms = rooms
+func setup(layout: Layout) -> void:
+	_layout = layout
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -66,7 +66,7 @@ func setup(rooms: Array[Vector2i]) -> void:
 	_label(result_content, "任务完成", 32, ACCENT)
 	_label(result_content, "两件任务道具已全部入库。", 18)
 	_result_time = _label(result_content, "", 16, MUTED)
-	_label(result_content, "按 R 再玩一局", 16, ACCENT)
+	_label(result_content, "按 R 生成下一局", 16, ACCENT)
 	_result.hide()
 
 
@@ -74,7 +74,7 @@ func exploration(location: String, has_light: bool, facility_lights_on: bool, mo
 	_location.text = location
 	var flashlight_status := "手电开启" if has_light else "手电关闭"
 	_status.text = "%s   ·   %s" % [_facility_status(facility_lights_on), flashlight_status]
-	_keys.text = "WASD 移动   ·   E 交互   ·   F 手电   ·   G 放下   ·   L 场灯   ·   Esc 释放鼠标"
+	_keys.text = "WASD 移动   ·   E 交互   ·   F 手电   ·   G 放下   ·   L 场灯   ·   R 重开   ·   Esc 释放鼠标"
 	if not mouse_captured:
 		_keys.text = "点击画面继续"
 	_reticle.visible = mouse_captured
@@ -172,22 +172,26 @@ func _place(control: Control, anchor: Vector2, bounds: Rect2) -> void:
 
 
 func _draw_map() -> void:
-	for cell: Vector2i in Layout.EAST_DOORS:
-		_draw_connection(cell, Vector2i.RIGHT, Layout.EAST_DOORS[cell])
-	for cell: Vector2i in Layout.SOUTH_DOORS:
-		_draw_connection(cell, Vector2i.DOWN, Layout.SOUTH_DOORS[cell])
+	for cell: Vector2i in _layout.east_doors:
+		_draw_connection(cell, Vector2i.RIGHT, _layout.east_doors[cell])
+	for cell: Vector2i in _layout.south_doors:
+		_draw_connection(cell, Vector2i.DOWN, _layout.south_doors[cell])
 
 	var typeface: Font = _root.theme.default_font
-	for cell: Vector2i in Layout.ROOMS:
+	for cell: Vector2i in _layout.rooms:
 		var point := _map_center(cell)
-		var has_camera := _camera_rooms.has(cell)
-		var camera_is_active := has_camera and _camera_rooms.find(cell) == _active_camera
+		var has_camera := _layout.camera_rooms.has(cell)
+		var camera_is_active := has_camera and _layout.camera_rooms.find(cell) == _active_camera
 		var fill := Layout.sector(cell).darkened(0.57) if not camera_is_active else Color("#47786b")
-		_map.draw_rect(Rect2(point - Vector2(20, 18), Vector2(40, 36)), fill)
-		var code: String = Layout.ROOMS[cell].left(2)
+		var polygon := PackedVector2Array()
+		for vertex in _layout.room_outline(cell):
+			polygon.append(point + vertex * Vector2(4.8, 4.4))
+		_map.draw_colored_polygon(polygon, fill)
+		var code: String = _layout.rooms[cell].left(2)
 		_map.draw_string(typeface, point + Vector2(-10, 5), code, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, TEXT)
 		if has_camera:
-			_map.draw_circle(point + Vector2(16, -13), 3, ACCENT)
+			var camera_number := str(_layout.camera_rooms.find(cell) + 1)
+			_map.draw_string(typeface, point + Vector2(11, -5), camera_number, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, ACCENT)
 
 
 func _draw_connection(cell: Vector2i, direction: Vector2i, width: float) -> void:
