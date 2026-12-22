@@ -8,6 +8,7 @@ const Lighting = preload("res://warehouse_lighting.gd")
 const Art = preload("res://warehouse_art.gd")
 const Explorer = preload("res://player.gd")
 const Prefabs = preload("res://art/assets/prefabs/industrial_prefabs.gd")
+
 const WALL_HEIGHT := 4.20
 const AMBIENT_LIGHTS_OFF := 0.032
 const DELIVERY_PAD := Rect2(-2.63, -1.85, 1.9, 1.9)
@@ -18,6 +19,7 @@ var cameras: Array[Camera3D] = []
 var layout: Layout
 var objectives: Array[StaticBody3D] = []
 var facility_lights_on := false
+var preview_workers: Array[StaticBody3D] = []
 
 var _room_environment: Environment
 var _ceiling_lights: Array[SpotLight3D] = []
@@ -87,6 +89,70 @@ func set_facility_lights(enabled: bool) -> void:
 	for item in objectives:
 		var crate_surface: StandardMaterial3D = item.get_meta("surface")
 		crate_surface.emission_enabled = enabled
+
+
+func place_preview_workers() -> void:
+	if not preview_workers.is_empty():
+		return
+	var candidates: Array[Vector2i] = []
+	for cell: Vector2i in layout.rooms:
+		if layout.code(cell) == "B3":
+			for neighbor in layout.neighbors(cell):
+				if layout.code(neighbor) == "A6":
+					candidates.push_front(neighbor)
+				else:
+					candidates.append(neighbor)
+	for cell: Vector2i in layout.rooms:
+		if not candidates.has(cell):
+			candidates.append(cell)
+	var shape := CapsuleShape3D.new()
+	shape.height = 1.76
+	shape.radius = 0.34
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.collision_mask = 1
+	var space := get_world_3d().direct_space_state
+	for cell: Vector2i in candidates:
+		if cell == Vector2i.ZERO or layout.objective_offsets.has(cell) or layout.profiles[cell] == Layout.Profile.CORRIDOR:
+			continue
+		for local: Vector2 in [Vector2(-1.12, -1.12), Vector2(1.12, -1.12), Vector2(1.12, 1.12), Vector2(-1.12, 1.12)]:
+			if not _preview_spot_clear(cell, local):
+				continue
+			var point := Layout.center(cell) + Vector3(local.x, 0.0, local.y)
+			query.transform = Transform3D(Basis.IDENTITY, point + Vector3.UP * 0.89)
+			if not space.intersect_shape(query, 1).is_empty():
+				continue
+			if not preview_workers.is_empty() and preview_workers[0].position.distance_to(point) < 1.0:
+				continue
+			var worker := StaticBody3D.new()
+			var first := preview_workers.is_empty()
+			worker.name = "TorchWorker" if first else "CargoWorker"
+			worker.position = point
+			worker.rotation.y = atan2(local.x,local.y) if first else atan2(-local.x,-local.y)
+			var collision := CollisionShape3D.new()
+			collision.shape = shape
+			collision.position.y = 0.88
+			worker.add_child(collision)
+			var model := Explorer.WorkerScene.instantiate() as Explorer.Worker
+			worker.add_child(model)
+			add_child(worker)
+			model.set_tool_visible(first)
+			model.set_carrying(not first)
+			preview_workers.append(worker)
+			if preview_workers.size() == 2:
+				return
+
+
+func _preview_spot_clear(cell: Vector2i, local: Vector2) -> bool:
+	var outline := layout.room_outline(cell)
+	for corner: Vector2 in [Vector2(-0.56, -0.56), Vector2(0.56, -0.56), Vector2(0.56, 0.56), Vector2(-0.56, 0.56)]:
+		if not Geometry2D.is_point_in_polygon(local + corner, outline):
+			return false
+	for neighbor in layout.neighbors(cell):
+		var door := Vector2(neighbor - cell) * Layout.ROOM_SIZE * 0.5
+		if Geometry2D.get_closest_point_to_segment(local, Vector2.ZERO, door).distance_to(local) < 0.91:
+			return false
+	return true
 
 
 func _process(delta: float) -> void:
@@ -508,6 +574,7 @@ func _add_camera(cell: Vector2i) -> void:
 	camera.fov = 83.0
 	camera.near = 0.08
 	camera.set_cull_mask_value(Explorer.FLASHLIGHT_HAZE_LAYER, false)
+	camera.set_cull_mask_value(Explorer.HANDS_LAYER, false)
 	camera.environment = _environment(0.94, true)
 	add_child(camera)
 	var aim := center + Vector3(0, 0.64, 0)

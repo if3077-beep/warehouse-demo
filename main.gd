@@ -12,6 +12,7 @@ const DROP_DISTANCE := 0.92
 const SPAWN := Vector3(0, 0.04, 3.14)
 
 @export var generation_seed: int = -1
+@export var show_worker_preview := true
 
 var _warehouse: Warehouse
 var _player: Explorer
@@ -50,6 +51,16 @@ func _ready() -> void:
 
 	_player.capture_mouse()
 	_started_at = Time.get_ticks_msec()
+	if show_worker_preview:
+		_spawn_worker_preview.call_deferred()
+
+
+func _spawn_worker_preview() -> void:
+	# Wait for generated static collision shapes to enter the physics world.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if is_instance_valid(_warehouse):
+		_warehouse.place_preview_workers()
 
 
 func _physics_process(_delta: float) -> void:
@@ -178,7 +189,7 @@ func _pick_up(item: StaticBody3D) -> void:
 		_player.held_box.mesh = _carried.get_meta("asset_mesh")
 		_player.held_box.scale = Vector3(_carried.get_meta("asset_scale")) * 0.5
 		_player.held_box.position.y = -0.34
-	_player.held_box.show()
+	_player.set_carrying(true)
 	_update_tasks()
 	_notify("带回交接区的绿色地垫")
 
@@ -217,7 +228,7 @@ func _deliver() -> void:
 
 func _clear_carry() -> void:
 	_carried = null
-	_player.held_box.hide()
+	_player.set_carrying(false)
 	_update_tasks()
 
 

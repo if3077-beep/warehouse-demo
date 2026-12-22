@@ -1,5 +1,11 @@
 extends CharacterBody3D
 
+const WorkerScene = preload("res://art/characters/bio_recovery_worker.tscn")
+const Worker = preload("res://art/characters/bio_worker.gd")
+const BODY_LAYER := 19
+const HANDS_LAYER := 18
+const STAND_HEIGHT := 1.76
+const CROUCH_HEIGHT := 1.41
 const SPEED := 3.6
 const MOUSE_SENSITIVITY := 0.0024
 const FLASHLIGHT_RANGE := 16.0
@@ -9,6 +15,12 @@ const FLASHLIGHT_NEAR_LIMIT := 1.15
 const FLASHLIGHT_HAZE_LAYER := 20
 const FLASHLIGHT_HAZE := preload("res://flashlight_haze.gdshader")
 
+var avatar: Worker
+var _collision: CollisionShape3D
+var _crouched := false
+var _hands: Array[Node3D] = []
+var _tool: Node3D
+var _guards: Array[Node3D] = []
 var active := true
 var camera: Camera3D
 var flashlight: SpotLight3D
@@ -25,14 +37,17 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 func _ready() -> void:
 	var body_shape := CapsuleShape3D.new()
 	body_shape.radius = 0.29
-	body_shape.height = 1.68
-	var collision := CollisionShape3D.new()
-	collision.shape = body_shape
-	collision.position.y = 0.84
-	add_child(collision)
+	body_shape.height = STAND_HEIGHT
+	_collision = CollisionShape3D.new()
+	_collision.shape = body_shape
+	_collision.position.y = STAND_HEIGHT/2
+	add_child(_collision)
+	avatar = WorkerScene.instantiate()
+	add_child(avatar)
+	avatar.set_render_layer(BODY_LAYER)
 
 	_head = Node3D.new()
-	_head.position.y = 1.56
+	_head.position.y = 1.62
 	add_child(_head)
 
 	camera = Camera3D.new()
@@ -40,10 +55,12 @@ func _ready() -> void:
 	camera.near = 0.05
 	_head.add_child(camera)
 	camera.make_current()
+	camera.set_cull_mask_value(BODY_LAYER, false)
 
 	flashlight = _make_flashlight_beam()
 	flashlight.position = Vector3(0.0, -0.045, -0.06)
 	flashlight.hide()
+	flashlight.shadow_caster_mask &= ~(1 << (BODY_LAYER-1))
 	camera.add_child(flashlight)
 	_create_beam_haze()
 
@@ -57,17 +74,65 @@ func _ready() -> void:
 	near_visibility.shadow_enabled = true
 	near_visibility.shadow_bias = 0.065
 	near_visibility.shadow_normal_bias = 1.05
+	near_visibility.shadow_caster_mask &= ~(1 << (BODY_LAYER-1))
 	add_child(near_visibility)
 
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(0.29, 0.22, 0.24)
 	held_box = MeshInstance3D.new()
 	held_box.mesh = mesh
-	held_box.position = Vector3(0.25, -0.23, -0.56)
-	held_box.rotation_degrees = Vector3(8, -12, 2)
+	held_box.position = Vector3(0, -0.34, -0.62)
+	held_box.layers = 1 << (HANDS_LAYER-1)
 	held_box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	held_box.hide()
 	camera.add_child(held_box)
+	for side in ["L","R"]:
+		var hand := Node3D.new()
+		camera.add_child(hand)
+		_hands.append(hand)
+		var guard := Node3D.new()
+		hand.add_child(guard)
+		_guards.append(guard)
+		for module in ["Glove","ArmGuard"]:
+			for child in avatar.rig.get_node(module+side).get_children():
+				if child is MeshInstance3D or child.name == "HandheldFlashlight":
+					var copy := child.duplicate() as Node3D
+					if module == "ArmGuard":
+						guard.add_child(copy)
+						copy.position.y += 0.255
+					else:
+						hand.add_child(copy)
+					if copy.name == "HandheldFlashlight":
+						_tool = copy
+		for mesh_part: MeshInstance3D in hand.find_children("*","MeshInstance3D",true,false):
+			mesh_part.layers = held_box.layers
+			mesh_part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_refresh_hands()
+
+
+func set_carrying(enabled: bool) -> void:
+	held_box.visible = enabled
+	if enabled:
+		avatar.set_cargo_mesh(held_box.mesh,held_box.material_override,held_box.scale*2)
+		avatar.play_action("pickup")
+	avatar.set_carrying(enabled)
+	_refresh_hands()
+
+
+func _refresh_hands() -> void:
+	_tool.visible = flashlight.visible and not held_box.visible
+	_hands[0].visible = held_box.visible
+	_hands[1].visible = held_box.visible or _tool.visible
+	if held_box.visible:
+		var half_width := held_box.get_aabb().size.x*held_box.scale.x*0.5
+		for i in 2:
+			var side := i*2-1
+			_hands[i].position = Vector3(side*(half_width+0.038),-0.291,-0.52)
+			_hands[i].basis = Basis(Vector3.RIGHT,PI/2)*Basis(Vector3.UP,side*PI/2)
+	else:
+		_hands[1].position = Vector3(0.29,-0.284,-0.49)
+		_hands[1].basis = Basis(Vector3.UP,PI/2)*Basis(Vector3.RIGHT,1.38)
+	_guards[1].basis = Basis.IDENTITY if held_box.visible else _hands[1].basis.inverse()*Basis(Vector3.RIGHT,2.15)
 
 
 func _make_flashlight_beam() -> SpotLight3D:
@@ -107,6 +172,8 @@ func _create_beam_haze() -> void:
 
 func set_flashlight(enabled: bool) -> void:
 	flashlight.visible = enabled
+	avatar.set_tool_visible(enabled)
+	_refresh_hands()
 	if not enabled:
 		flashlight.light_energy = FLASHLIGHT_ENERGY
 	_refresh_local_lighting()
@@ -153,8 +220,28 @@ func _unhandled_input(event: InputEvent) -> void:
 	if Time.get_ticks_msec() < _ignore_mouse_until:
 		return
 	if active and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event is InputEventMouseMotion:
+		avatar.rotation.y += event.screen_relative.x * MOUSE_SENSITIVITY
 		rotate_y(-event.screen_relative.x * MOUSE_SENSITIVITY)
 		_head.rotation.x = clampf(_head.rotation.x - event.screen_relative.y * MOUSE_SENSITIVITY, -1.45, 1.45)
+
+
+func _set_crouch(enabled: bool) -> void:
+	if enabled == _crouched:
+		return
+	var capsule := _collision.shape as CapsuleShape3D
+	if not enabled:
+		var query := PhysicsShapeQueryParameters3D.new()
+		var standing := CapsuleShape3D.new()
+		standing.height = STAND_HEIGHT
+		standing.radius = capsule.radius
+		query.shape = standing
+		query.transform.origin = global_position + Vector3.UP*(STAND_HEIGHT/2+0.005)
+		query.exclude = [get_rid()]
+		if not get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():
+			return
+	_crouched = enabled
+	capsule.height = CROUCH_HEIGHT if enabled else STAND_HEIGHT
+	_collision.position.y = capsule.height/2
 
 
 func _physics_process(delta: float) -> void:
@@ -162,8 +249,14 @@ func _physics_process(delta: float) -> void:
 	if active and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		direction = transform.basis * Vector3(movement.x, 0.0, movement.y)
-	velocity.x = direction.x * SPEED
-	velocity.z = direction.z * SPEED
+		_set_crouch(Input.is_action_pressed("crouch"))
+		if is_on_floor() and not _crouched and Input.is_action_just_pressed("jump"):
+			velocity.y = 3.6
+	var sprinting := not _crouched and not held_box.visible and Input.is_action_pressed("sprint")
+	var speed := 1.6 if _crouched else (5.2 if sprinting else SPEED)
+	velocity.x = direction.x * speed
+	velocity.z = direction.z * speed
+	_head.position.y = move_toward(_head.position.y,1.24 if _crouched else 1.62,delta*2.8)
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 	move_and_slide()
@@ -172,4 +265,8 @@ func _physics_process(delta: float) -> void:
 		var body := collision.get_collider() as RigidBody3D
 		if body != null and body.get_meta("asset_kind", "") == "pushable" and direction.dot(-collision.get_normal()) > 0.1:
 			body.apply_central_impulse(-collision.get_normal().slide(Vector3.UP).normalized() * 230.0 * delta)
+	# Let the gaze lead the torso on turns, preserving the camera's absolute yaw.
+	avatar.rotation.y = clampf(lerp_angle(avatar.rotation.y,0,1.0-exp(-delta*9)), -0.74, 0.74)
+	avatar.set_look(_head.rotation.x,-avatar.rotation.y)
+	avatar.set_motion(Vector2(velocity.x,velocity.z).length(),sprinting,_crouched,is_on_floor())
 	_update_flashlight_exposure(delta)

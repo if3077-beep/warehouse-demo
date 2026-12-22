@@ -110,7 +110,19 @@ func _check_scene(seed: int) -> void:
 	var camera: Camera3D = player.get("camera")
 	var space := player.get_world_3d().direct_space_state
 	await _check_art(game, world, player)
+	var workers: Array = world.preview_workers
+	_expect(workers.size()==2, "seed %d two preview workers" % seed)
+	for worker in workers:
+		var model = worker.get_node("BioRecoveryWorker")
+		_expect(model.rig.get_bone_count()==15 and model.animator.get_animation_list().size()==11,"worker rig and actions")
+		for module in model.MODULES:
+			_expect(model.rig.has_node(module),"worker module "+module)
+	_expect(not camera.get_cull_mask_value(19),"local hood is excluded from first person")
 
+	player.call("_set_crouch",true)
+	_expect(player.get("_crouched"), "crouch at spawn")
+	player.call("_set_crouch",false)
+	_expect(not player.get("_crouched"), "standing clearance")
 	var door_count := 0
 	for node: Node in world.get_children():
 		if node is Door:
@@ -125,7 +137,7 @@ func _check_scene(seed: int) -> void:
 	await _settle()
 
 	var capsule := CapsuleShape3D.new()
-	capsule.height = 1.68
+	capsule.height = player.STAND_HEIGHT
 	capsule.radius = 0.29
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = capsule
@@ -179,6 +191,7 @@ func _check_scene(seed: int) -> void:
 		_expect(game.get("_target") == objective, "seed %d target pickup ray" % seed)
 		game.call("_interact")
 		_expect(game.get("_carried") == objective, "seed %d target can be carried" % seed)
+		_expect(player.get("avatar").get_node("CarryCase").visible, "carry model visible to surveillance")
 		_expect(player.get("held_box").mesh == objective.get_meta("asset_mesh"), "imported objective retains model while held")
 		if index == 0:
 			player.global_position = Layout.center(cell) + Vector3.UP * 0.04
