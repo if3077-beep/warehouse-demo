@@ -37,6 +37,7 @@
 | `1`–`6` | 监控模式内切换摄像头 |
 | `V` | 倒地 / 回到倒地前位置起身 |
 | `B` | 切换两名预览队友的倒地 / 起身（Ragdoll 演示） |
+| `Q` | 主动探测（敲击装备发声，可听清空间纵深，但也会暴露自己的位置） |
 | `R` | 重开一局并生成新种子 |
 
 ## 系统结构
@@ -50,6 +51,27 @@
 | 工业资产与布置 | `warehouse_art.gd`、`art/assets/` | 60 个 CC0 归一化模型、24 张共享纹理、9 类 18 种组合、房间材质批次与 MultiMesh |
 | 测试 | `tests/` | 布局与场景回归、资产与预制体校验、角色动画与倒地测试、画面采集脚本 |
 
+## 音效系统
+
+`audio/` 是独立可插拔的音效组件（`冷舱 / Hold 09`，189 个单声道样本、10 种接触面、7 种空间模板），它不认识本项目，只消费标准化事件；宿主侧由 `sound_bridge.gd` 把仓库状态翻译成事件。
+
+| 宿主事件 | 触发点 | 声音事件 |
+| --- | --- | --- |
+| 脚步 / 落地 | `player.gd` 位移节流 | `footstep`（按混凝土 / 格栅 / 湿地）、`jump_land` |
+| 主动探测 | `Q` 键 | `probe_ping`（轻 / 中 / 强三档，暴露半径不同） |
+| 滑门 | `main.gd` 交互 | `door_slide`（开 / 关，改变房间声学耦合） |
+| 拾取 / 放下 / 交付 | `main.gd` | `item_pickup`、`item_drop`、`item_deliver` |
+| 容器检查 | `main.gd` | `container_search` |
+| 场灯总闸 | `main.gd` | `light_switch`，并切换断电 / 供电两套氛围床 |
+| 监控进入 / 切镜头 / 退出 | `main.gd` | `console_enter`、`camera_switch`、`console_exit` |
+| 倒地 / 起身 | `player.gd` | `fall_down`、`recover` |
+| 推动油桶 | `player.gd` | `push_object`（按对象独立循环） |
+| 环境信标 | 组件自动调度 | 滴水、通风、金属应力、管道敲击、远响、电流 |
+
+- 组件文档与接线说明见 `audio/README.md`、`audio/INTEGRATION.md`、`audio/QA.md`；契约在 `audio/acoustics/audio_contract.json`。
+- 每次发声都会通过 `noise_event` 广播 `{event_id, position, noise_level, exposure_radius, timestamp}`，供未来加入的 AI 听觉或声呐可视化直接订阅。
+- 无头模式（`--headless`）下桥接层保持静音，保证既有回归测试的时序不受影响。
+
 ## 验证与测试
 
 核心回归脚本（在仓库根目录执行，需将 `%GODOT%` 指向本地 `Godot_v4.8-stable_win64_console.exe`）：
@@ -59,6 +81,8 @@
 %GODOT% --headless --path . --script res://tests/warehouse_generation_test.gd
 %GODOT% --headless --path . --script res://tests/bio_worker_test.gd
 %GODOT% --headless --path . --script res://tests/worker_fall_test.gd
+%GODOT% --headless --path . --script res://tests/host_audio_test.gd
+%GODOT% --headless --path . --script res://audio/tests/audio_component_test.gd
 ```
 
 | 脚本 | 覆盖内容 | 通过标志 |
