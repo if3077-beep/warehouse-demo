@@ -10,9 +10,13 @@ const MIST_ROOM_CODES := ["B3", "C4", "C5", "N5", "E2", "W3"]
 
 enum Wear { CONTACT, OIL, WATERMARKS, DUST, SCUFFS }
 
-var emergency_lights: Array[SpotLight3D] = []
+var fixture_lights: Array[SpotLight3D] = []
+var _flat_batch := Palette.flat(Color.WHITE)
+var _rail_paint := Palette.flat(Color("#dcb356"))
+var _tinted_meshes := {}
 var _palette: Palette
 var assets: AssetLibrary
+var room_code := ""
 var placed_models: Dictionary = {}
 var battery_lights: Array[SpotLight3D] = []
 var _origin := Vector3.ZERO
@@ -35,6 +39,11 @@ var _sign_font := SystemFont.new()
 
 func _init(palette: Palette) -> void:
 	_palette = palette
+	_rail_paint.roughness = 0.34
+	_rail_paint.metallic = 0.17
+	_rail_paint.metallic_specular = 0.50
+	_flat_batch.vertex_color_use_as_albedo = true
+	_flat_batch.vertex_color_is_srgb = true
 	assets = AssetLibrary.new(palette)
 	_sign_font.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC"])
 	_dust_mesh = SphereMesh.new()
@@ -45,7 +54,8 @@ func _init(palette: Palette) -> void:
 	_dust_mesh.material = Palette.flat(Color("#a0a596"))
 
 
-func begin_room(cell: Vector2i, seed_value: int) -> void:
+func begin_room(cell: Vector2i, seed_value: int, code := "") -> void:
+	room_code = code
 	_origin = Layout.center(cell)
 	_chunk = Node3D.new()
 	_chunk.name = "Details_%d_%d" % [cell.x, cell.y]
@@ -120,6 +130,8 @@ func place_pushable(id: String, point: Vector3, size := Vector3.ZERO, basis := B
 
 
 func _asset_title(id: String) -> String:
+	if assets.ORIGINAL.has(id):
+		return assets.ORIGINAL[id]
 	match id:
 		"psx_metal_locker": return "储物柜"
 		"psx_filing_cabinet": return "文件柜"
@@ -428,7 +440,7 @@ func _imported_wall_module(midpoint: Vector2, tangent: Vector2, span: float, ind
 		place_model("q_prop_vent_wide", anchor + inward * 0.19 + Vector3.UP * 2.64,
 			Vector3(minf(width, 1.25), 0.14, 0.47), basis * Basis(Vector3.RIGHT, PI / 2.0))
 		if code == "B3":
-			# A small separate inspection cover on the other wall keeps the route clear.
+			place_model("b3_eyewash", anchor + along*0.42 + inward*0.36 + Vector3.UP*0.76, Vector3.ZERO, basis, true)
 			place_model("psx_fuse_box", anchor - along * minf(span * 0.25, 1.10) + inward * 0.19 + Vector3.UP * 1.16,
 				Vector3(0.43, 0.56, 0.18), basis)
 	else:
@@ -455,6 +467,17 @@ func _corridor_ceiling(layout: Layout, cell: Vector2i, detailed: bool) -> void:
 				Vector3(0.15, 0.17, 2.35), _palette.steel, basis, 0.028)
 		place_model("psx_fluorescent_light", point + Vector3.UP * 3.74 - across * 0.45,
 			Vector3(1.31, 0.13, 0.22), basis * Basis(Vector3.RIGHT, PI))
+		# Mount one warm pool beneath each existing twin tube. Keep it short
+		# and off the shadow budget, with a shallow angle across the handrail.
+		var tube := Lighting.industrial_spot(point + Vector3.UP*3.55 - across*0.45, Color("#ffd39d"),0.56,false)
+		tube.spot_range = 4.55
+		tube.spot_angle = 36.0
+		tube.light_specular = 0.52
+		add_child(tube)
+		tube.look_at(tube.global_position - Vector3.UP*3.0 - across*0.29,direction)
+		fixture_lights.append(tube)
+		for rail: float in [0.51,0.39]:
+			_box(point + Vector3.UP*3.66 - across*rail, Vector3(1.24,0.048,0.052), _palette.lamp_warm, basis)
 		_box(point + Vector3.UP * 3.60 - across * 0.82, Vector3(2.55, 0.09, 0.30), _palette.dark, basis)
 		for side: float in [-1.0, 1.0]:
 			_box(point + Vector3.UP * 3.67 - across * (0.82 + side * 0.13),
@@ -469,6 +492,22 @@ func _corridor_floor(layout: Layout, cell: Vector2i, detailed: bool) -> void:
 		var basis := Basis(across, Vector3.UP, direction)
 		var point := _origin + direction * 2.12
 		if detailed:
+			# Return both grab rails to the solid wall away from the door and junction.
+			var rail_basis := Basis(direction,Vector3.UP,-across)
+			for side: float in [-1.0,1.0]:
+				var grip := _origin+direction*2.46+across*side*1.085+Vector3.UP*0.925
+				_pipe(grip,1.78,0.036,rail_basis,_rail_paint)
+				for end: float in [-0.86,0.86]:
+					var joint := grip+direction*end
+					_pipe(joint+across*side*0.076,0.18,0.035,basis,_rail_paint)
+					_pipe(joint+across*side*0.137,0.038,0.074,basis,_palette.steel)
+					_pipe(joint-direction*end*0.11,0.048,0.038,rail_basis,_palette.dark)
+			# A recessed steel grating between the edge strips, clear of the door tracks.
+			_box(point + Vector3.UP*0.028,Vector3(1.48,0.012,2.35),_palette.rubber,basis)
+			for bar in 26:
+				_box(point+direction*(bar-12.5)*0.09+Vector3.UP*0.04,Vector3(1.48,0.014,0.026),_palette.steel,basis)
+			for bar in 13:
+				_box(point+across*(bar-6)*0.12+Vector3.UP*0.04,Vector3(0.017,0.012,2.35),_palette.steel,basis)
 			place_model("q_platform_squares", point + across * 0.93 + Vector3.UP * 0.027,
 				Vector3(0.24, 0.0, 2.45), basis)
 		_box(point - across * 0.92 + Vector3.UP * 0.023, Vector3(0.09, 0.012, 2.35), _palette.hazard, basis)
@@ -489,7 +528,7 @@ func _battery_emergency(layout: Layout, cell: Vector2i) -> void:
 	var basis := Basis(across, Vector3.UP, inward)
 	var position := _origin - inward * 3.72 + across * 1.09 + Vector3.UP * 2.65
 	_box(position, Vector3(0.29, 0.13, 0.12), _palette.dark, basis, 0.02)
-	_box(position + inward * 0.071, Vector3(0.15, 0.06, 0.03), Palette.flat(Color("#b44836"), 0.75), basis)
+	_box(position + inward * 0.071, Vector3(0.15, 0.06, 0.03), _palette.lamp_red, basis)
 	var light := Lighting.emergency_spot(position + inward * 0.15)
 	light.light_energy = 0.25
 	light.spot_range = 2.8
@@ -628,7 +667,7 @@ func _emergency_fixture(midpoint: Vector2, tangent: Vector2) -> void:
 	var light := Lighting.emergency_spot(point + inward * 0.28)
 	add_child(light)
 	light.look_at(light.global_position + inward * 0.63 - Vector3.UP)
-	emergency_lights.append(light)
+	fixture_lights.append(light)
 
 
 func _dust_cluster() -> void:
@@ -742,6 +781,21 @@ func _wear_stamp(point: Vector3, size: Vector2, kind: Wear, basis: Basis) -> voi
 	_append(_quads[key], _palette.wear, Transform3D(basis, point - _origin))
 
 func _append(mesh: Mesh, material: Material, transform: Transform3D, surface_index := 0) -> void:
+	# Share the opaque, untextured paint pass without changing the source meshes.
+	if material == _palette.dark or material == _palette.paper:
+		var key := [mesh,surface_index,material]
+		if not _tinted_meshes.has(key):
+			var arrays := mesh.surface_get_arrays(surface_index)
+			var colors := PackedColorArray()
+			colors.resize(arrays[Mesh.ARRAY_VERTEX].size())
+			colors.fill(material.albedo_color)
+			arrays[Mesh.ARRAY_COLOR] = colors
+			var tinted := ArrayMesh.new()
+			tinted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+			_tinted_meshes[key] = tinted
+		mesh = _tinted_meshes[key]
+		surface_index = 0
+		material = _flat_batch
 	if not _batches.has(material):
 		var surface := SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)

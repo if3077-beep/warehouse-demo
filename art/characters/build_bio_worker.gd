@@ -14,18 +14,11 @@ const TILES := {
 	"hazard": Vector4(128,128,64,64), "number": Vector4(192,128,64,64),
 	"belt": Vector4(128,192,64,64), "ochre": Vector4(192,192,64,64),
 }
-const JACKET := [
-	Vector4(-0.245,0.168,0.113,0.009), Vector4(-0.183,0.178,0.122,0.004),
-	Vector4(-0.157,0.208,0.147,0.003), Vector4(-0.12,0.188,0.131,0.002),
-	Vector4(-0.077,0.196,0.139,0), Vector4(-0.036,0.184,0.132,0),
-	Vector4(0.088,0.222,0.157,-0.003), Vector4(0.135,0.206,0.151,0),
-	Vector4(0.192,0.247,0.143,0.003), Vector4(0.229,0.239,0.135,0.004),
-	Vector4(0.268,0.173,0.116,0.005), Vector4(0.301,0.099,0.087,0.001)]
-
+var _cut := preload("res://art/characters/reclaimer.glb").instantiate()
+var _chest_faces := PackedVector3Array()
 var _root: Node3D
 var _rig: Skeleton3D
 var _materials: Dictionary = {}
-var _sleeve_side := 0.0
 var _mesh_cache: Dictionary = {}
 var _atlas_glass: StandardMaterial3D
 var _amber: StandardMaterial3D
@@ -67,6 +60,7 @@ func _initialize() -> void:
 	for part: MeshInstance3D in _root.find_children("*", "MeshInstance3D", true, false):
 		triangles += part.mesh.get_faces().size() / 3
 	print("BIO_WORKER_BAKED: ", _rig.get_bone_count(), " bones, ", triangles, " triangles including optional equipment, ", animator.get_animation_list().size(), " clips")
+	_cut.free()
 	_root.free()
 	quit(0 if result == OK else 1)
 
@@ -80,19 +74,13 @@ func _create_materials() -> void:
 		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 		material.roughness = 0.94
 		material.metallic_specular = 0.23
-		if name == "suit":
-			material.roughness = 0.55
-			material.clearcoat_enabled = true
-			material.clearcoat = 0.07
-			material.clearcoat_roughness = 0.52
-			material.metallic_specular = 0.22
-			material.albedo_color = Color("#9197a7")
-		if name == "ochre": material.albedo_color = Color("#9197a7")
+		if name in ["suit","pants"]:
+			material.roughness = 0.36 if name=="suit" else 0.41
+			material.metallic_specular = 0.47
+			material.albedo_color = Color("#aeb5bd")
 		if name == "rubber":
-			material.roughness = 0.66
-		if name == "pants":
-			material.roughness = 0.84
-			material.albedo_color = Color("#b1b1b1")
+			material.roughness = 0.33
+			material.metallic_specular = 0.36
 		if name == "metal":
 			material.roughness = 0.54
 			material.metallic = 0.32
@@ -118,10 +106,10 @@ func _build_bones() -> void:
 	_bone("Head", "Chest", Vector3(0,0.33,0))
 	for side: float in [-1,1]:
 		var suffix := "L" if side < 0 else "R"
-		_bone("Arm"+suffix, "Chest", Vector3(side*0.244,0.202,0))
+		_bone("Arm"+suffix, "Chest", Vector3(side*0.214,0.221,0))
 		_bone("Forearm"+suffix, "Arm"+suffix, Vector3(0,-0.28,0))
 		_bone("Hand"+suffix, "Forearm"+suffix, Vector3(0,-0.255,0))
-		_bone("Thigh"+suffix, "Pelvis", Vector3(side*0.107,-0.020,0))
+		_bone("Thigh"+suffix, "Pelvis", Vector3(side*0.094,-0.020,0))
 		_bone("Shin"+suffix, "Thigh"+suffix, Vector3(0,-0.40,0))
 		_bone("Foot"+suffix, "Shin"+suffix, Vector3(0,-0.365,0))
 
@@ -133,37 +121,40 @@ func _bone(name: String, parent: String, position: Vector3) -> void:
 	_rig.set_bone_rest(index, Transform3D(Basis.IDENTITY, position))
 
 
+func _part(socket: Node3D, part: String, tile: String, suffix := "") -> MeshInstance3D:
+	var source := _cut.find_child(part+suffix,true,false) as MeshInstance3D
+	return _mesh(socket,part,source.mesh,tile)
+
+
 func _build_torso() -> void:
 	var chest := _socket("Chest", "UpperSuit")
-	_loft_mesh(chest, "PaddedJacket", JACKET, "suit", 12)
-	_loft_mesh(chest, "SealedCollar", [Vector4(0.260,0.111,0.099,0),Vector4(0.280,0.107,0.095,0),Vector4(0.325,0.089,0.086,0)], "rubber", 14)
-	_loft_mesh(chest,"StormCape",[Vector4(0.184,0.292,0.153,0),Vector4(0.197,0.291,0.155,0),Vector4(0.250,0.205,0.145,0),Vector4(0.297,0.138,0.121,0),Vector4(0.342,0.117,0.114,0)],"suit",16)
-	_loft_mesh(chest,"CapeBinding",[Vector4(0.183,0.294,0.156,0),Vector4(0.198,0.293,0.158,0)],"ochre",16)
-	# The band follows the broad faceted jacket instead of floating off the torso.
-	_ribbon(chest, "DiagonalWarningStrip", [Vector2(-0.174,0.19), Vector2(-0.128,0.135), Vector2(-0.092,0.088), Vector2(-0.003,-0.036),Vector2(0.031,-0.077),Vector2(0.065,-0.12),Vector2(0.103,-0.163)], 0.049, "reflective")
-	var zip: Array = []
-	for ring: Vector4 in JACKET:
-		if ring.x >= -0.183: zip.push_front(Vector2(0,ring.x))
-	_ribbon(chest, "CoveredZipper", zip, 0.032, "ochre")
-	_box(chest,"WaterproofPull",Vector3(0,0.138,-0.172),Vector3(0.014,0.04,0.011),"metal",0)
-	var label := _group(chest, "EmployeePlate", Vector3(0.113,0.110,-_front_depth(0.113,0.11)-0.009))
-	_box(label, "PlateCase", Vector3.ZERO, Vector3(0.082,0.090,0.014), "ochre", 0.007)
-	_patch(label, "Employee07", Vector3(0,0,-0.008), Vector2(0.071,0.078), Vector3.FORWARD, "number")
-	var waist := _socket("Pelvis", "WaistBelt")
-	_loft_mesh(waist,"ToolBelt", [Vector4(-0.016,0.211,0.155,0), Vector4(0.065,0.209,0.158,0)], "belt", 12)
-	_box(waist,"Buckle", Vector3(0,0.027,-0.150), Vector3(0.068,0.051,0.027),"metal",0.005)
-	_box(waist,"BuckleInset", Vector3(0,0.027,-0.165), Vector3(0.037,0.028,0.010),"belt",0.003)
-	_box(waist,"ToolPouch",Vector3(-0.154,-0.038,-0.106),Vector3(0.125,0.151,0.075),"ochre",0.009)
-	_box(waist,"PouchFlap",Vector3(-0.154,0.005,-0.150),Vector3(0.128,0.045,0.014),"suit",0.005)
-	_box(waist,"PouchSnap",Vector3(-0.154,-0.012,-0.160),Vector3(0.026,0.031,0.010),"metal",0)
-	var pants := _socket("Pelvis", "LowerSuit")
-	_loft_mesh(pants,"HipTrousers",[Vector4(-0.126,0.098,0.085,0.006),Vector4(-0.058,0.202,0.116,0.005),Vector4(0.014,0.202,0.127,0),Vector4(0.028,0.181,0.115,0)],"pants",12)
+	for part in ["PaddedJacket","StormCape","SealedCollar"]:
+		_chest_faces.append_array(_part(chest,part,"rubber" if part=="SealedCollar" else "suit").mesh.get_faces())
+	var webbing := []
+	var zip := []
+	for i in 17:
+		var t := i/16.0
+		webbing.append(Vector2(lerpf(-0.117,0.119,t),lerpf(0.257,-0.192,t)))
+		zip.append(Vector2(0,lerpf(0.27,-0.19,t)))
+	_ribbon(chest,"CoveredZipper",zip,0.012,"ochre")
+	_ribbon(chest,"RecoverySling",webbing,0.046,"belt")
+	_box(chest,"SlingClamp",Vector3(-0.027,0.079,-0.156),Vector3(0.056,0.024,0.014),"metal",0.003).rotation.z = 0.49
+	_box(chest,"ShoulderTab",Vector3(-0.119,0.249,-0.073),Vector3(0.055,0.033,0.032),"belt",0.005).rotation.z = 0.43
+	var label := _group(chest,"EmployeePlate",Vector3(0.093,0.117,-0.134))
+	label.rotation.y = -0.39
+	_patch(label,"Employee07",Vector3.ZERO,Vector2(0.065,0.060),Vector3.FORWARD,"number")
+	var waist := _socket("Pelvis","WaistBelt")
+	_part(waist,"ToolBelt","belt")
+	_box(waist,"Buckle",Vector3(0,0.027,-0.132),Vector3(0.061,0.043,0.018),"metal",0.004)
+	_box(waist,"BuckleInset",Vector3(0,0.027,-0.143),Vector3(0.036,0.022,0.008),"rubber",0)
+	_box(waist,"ToolPouch",Vector3(-0.15,-0.019,-0.082),Vector3(0.084,0.105,0.052),"belt",0.006)
+	_box(waist,"PouchFlap",Vector3(-0.15,0.006,-0.111),Vector3(0.087,0.038,0.011),"rubber",0)
+	_box(waist,"PouchSnap",Vector3(-0.15,-0.006,-0.119),Vector3(0.016,0.021,0.006),"metal",0)
+	_part(_socket("Pelvis","LowerSuit"),"HipTrousers","pants")
 
 
 func _build_head() -> void:
-	var head := _socket("Head", "Hood")
-	_loft_mesh(head,"HoodCloth", [Vector4(-0.06,0.142,0.121,0.007),Vector4(-0.031,0.115,0.114,0.009),Vector4(0.006,0.111,0.109,0.008),
-		Vector4(0.061,0.125,0.123,0.008),Vector4(0.14,0.131,0.123,0.008),Vector4(0.203,0.104,0.100,0.011),Vector4(0.239,0.058,0.054,0.007),Vector4(0.250,0.011,0.012,0.003)], "suit",20)
+	_part(_socket("Head","Hood"),"HoodCloth","rubber")
 	var mask := _socket("Head", "RespiratorMask")
 	_box(mask,"FaceSeal",Vector3(0,0.104,-0.107),Vector3(0.228,0.182,0.085),"rubber",0.023)
 	_box(mask,"RespiratorShell",Vector3(0,0.082,-0.144),Vector3(0.156,0.108,0.064),"metal",0.019)
@@ -193,25 +184,23 @@ func _build_head() -> void:
 	lens.material_override = Palette.flat(Color("#94662d"))
 	var comm := _socket("Head", "CommunicationsSocket")
 	_box(comm,"CommsPort",Vector3(0.130,0.094,0.022),Vector3(0.028,0.060,0.052),"rubber",0.006)
-	_marker(mask,"HoseMaskPort",Vector3(0.113,0.054,-0.070))
+	_marker(mask,"HoseMaskPort",Vector3(0.112,0.057,-0.111))
+	for socket in _rig.get_children():
+		if socket is BoneAttachment3D and socket.bone_name == "Head" and socket.name != "Hood":
+			for piece in socket.get_children():
+				piece.scale *= 0.84
+				piece.position = piece.position*0.84 + Vector3.UP*0.019
 
 
 func _build_arm(side: float) -> void:
 	var name := "L" if side<0 else "R"
 	var arm := _socket("Arm"+name,"UpperSleeve"+name)
-	_sleeve_side = side
-	_loft_mesh(arm,"Sleeve",[Vector4(-0.287,0.066,0.067,0),Vector4(-0.249,0.084,0.083,0.008),
-		Vector4(-0.219,0.071,0.074,0),Vector4(-0.19,0.081,0.084,0.006),Vector4(-0.132,0.077,0.079,0),
-		Vector4(-0.087,0.088,0.088,0.006),Vector4(-0.036,0.095,0.098,0.003),Vector4(0.007,0.087,0.093,0),
-		Vector4(0.020,0.081,0.088,0),Vector4(0.032,0.069,0.079,0),Vector4(0.050,0.039,0.051,0)],"suit",14)
-	_sleeve_side = 0.0
-	_cylinder(arm,"ElbowCuff",Vector3(0,-0.304,0),Vector3(0,-0.266,0),0.077,0.081,"rubber",10)
-	_patch(arm,"BiohazardShoulder",Vector3(side*0.094,-0.069,0),Vector2(0.080,0.077),Vector3(side,0,0),"hazard")
+	_part(arm,"Sleeve","suit",name)
+	_patch(arm,"BiohazardShoulder",Vector3(side*0.076,-0.073,0),Vector2(0.058,0.058),Vector3(side,0,0),"hazard")
 	var forearm := _socket("Forearm"+name,"ArmGuard"+name)
-	_loft_mesh(forearm,"SleeveFold",[Vector4(-0.115,0.058,0.059,0),Vector4(-0.073,0.062,0.061,0.001),Vector4(-0.017,0.061,0.061,0),Vector4(0.039,0.057,0.058,0)],"rubber",12)
-	_loft_mesh(forearm,"MechanicalGuard",[Vector4(-0.235,0.05,0.049,0),Vector4(-0.217,0.055,0.055,0),Vector4(-0.091,0.079,0.073,0),Vector4(-0.079,0.071,0.064,0)],"metal",8)
-	_cylinder(forearm,"WristSeal",Vector3(0,-0.261,0),Vector3(0,-0.220,0),0.058,0.060,"rubber",10)
-	_box(forearm,"GuardStrip",Vector3(0,-0.153,-0.072),Vector3(0.022,0.087,0.011),"ochre",0.003)
+	_part(forearm,"SleeveFold","suit",name)
+	_cylinder(forearm,"WristSeal",Vector3(0,-0.265,0),Vector3(0,-0.210,0),0.050,0.054,"rubber",10)
+	_box(forearm,"MechanicalGuard",Vector3(side*0.054,-0.185,0),Vector3(0.016,0.104,0.056),"metal",0.006)
 	var glove := _socket("Hand"+name,"Glove"+name)
 	_loft_mesh(glove,"GlovePalm",[Vector4(-0.081,0.055,0.029,-0.005),Vector4(-0.037,0.057,0.035,-0.004),Vector4(0.012,0.048,0.037,0)],"rubber",12)
 	for index in 4:
@@ -235,29 +224,23 @@ func _build_arm(side: float) -> void:
 
 func _build_leg(side: float) -> void:
 	var name := "L" if side<0 else "R"
-	var thigh := _socket("Thigh"+name,"TrouserThigh"+name)
-	_loft_mesh(thigh,"BaggyThigh",[Vector4(-0.423,0.090,0.086,-0.004),Vector4(-0.385,0.101,0.097,-0.009),Vector4(-0.328,0.083,0.088,-0.005),Vector4(-0.294,0.097,0.10,0.002),Vector4(-0.23,0.092,0.096,0.006),Vector4(-0.15,0.105,0.109,0.008),Vector4(-0.047,0.111,0.114,0.009),Vector4(0.045,0.096,0.099,0)],"pants",12)
-	_box(thigh,"CargoPocket",Vector3(side*0.090,-0.184,-0.014),Vector3(0.047,0.155,0.128),"pants",0.010)
-	_box(thigh,"PocketFlap",Vector3(side*0.117,-0.125,-0.014),Vector3(0.018,0.052,0.130),"belt",0.004)
+	_part(_socket("Thigh"+name,"TrouserThigh"+name),"BaggyThigh","pants",name)
 	var shin := _socket("Shin"+name,"TrouserShin"+name)
-	_loft_mesh(shin,"BaggyShin",[Vector4(-0.336,0.066,0.064,0),Vector4(-0.302,0.086,0.086,0.003),
-		Vector4(-0.271,0.073,0.071,0),Vector4(-0.245,0.086,0.082,0.004),Vector4(-0.16,0.095,0.090,0.012),
-		Vector4(-0.096,0.084,0.082,0),Vector4(-0.064,0.092,0.094,-0.004),Vector4(-0.029,0.079,0.078,0),Vector4(0.026,0.09,0.086,-0.005)],"pants",12)
-	_box(shin,"KneeGuard",Vector3(0,-0.026,-0.086),Vector3(0.138,0.129,0.036),"metal",0.016)
-	_cylinder(shin,"AnkleSeal",Vector3(0,-0.355,0),Vector3(0,-0.319,0),0.083,0.087,"rubber",9)
+	_part(shin,"BaggyShin","pants",name)
+	_cylinder(shin,"AnkleSeal",Vector3(0,-0.345,0),Vector3(0,-0.308,0),0.062,0.064,"rubber",10)
 	var foot := _socket("Foot"+name,"Boot"+name)
-	_loft_mesh(foot,"RubberSole",[Vector4(-0.145,0.095,0.149,-0.046),Vector4(-0.114,0.097,0.153,-0.046)],"rubber",8, true)
-	_loft_mesh(foot,"BootBody",[Vector4(-0.114,0.094,0.151,-0.046),Vector4(-0.081,0.092,0.148,-0.044),Vector4(-0.064,0.087,0.141,-0.044),Vector4(-0.026,0.083,0.102,-0.013),Vector4(0.039,0.078,0.076,0.008)],"boot",8, true)
+	_part(foot,"RubberSole","rubber",name)
+	_part(foot,"BootBody","boot",name)
 
 
 func _build_equipment() -> void:
 	var backpack := _socket("Chest","RespirationPack")
-	_box(backpack,"MountBracket",Vector3(0,-0.022,0.138),Vector3(0.230,0.232,0.044),"belt",0.012)
+	_box(backpack,"MountBracket",Vector3(0,-0.022,0.129),Vector3(0.230,0.232,0.044),"belt",0.012)
 	_box(backpack,"FilterHousing",Vector3(0,0.028,0.207),Vector3(0.212,0.196,0.109),"metal",0.014)
 	_box(backpack,"RecessedVent",Vector3(0,0.026,0.266),Vector3(0.132,0.100,0.010),"rubber",0.006)
 	for index in 4:
 		_box(backpack,"VentRib",Vector3(0,0.026+(index-1.5)*0.021,0.274),Vector3(0.108,0.006,0.006),"metal",0)
-	_patch(backpack,"BackWarning",Vector3(0,0.208,0.158),Vector2(0.113,0.113),Vector3.BACK,"hazard")
+	_patch(backpack,"BackWarning",Vector3(0,0.191,0.144),Vector2(0.113,0.113),Vector3.BACK,"hazard")
 	_marker(backpack,"HosePackPort",Vector3(0.096,0.077,0.231))
 	var battery := _socket("Chest","EnergyBattery")
 	_box(battery,"BatteryHousing",Vector3(0,-0.148,0.206),Vector3(0.203,0.135,0.095),"belt",0.010)
@@ -282,8 +265,8 @@ func _build_ragdoll() -> void:
 	simulator.owner = _root
 	simulator.active = false
 	var definitions := {"Pelvis":Vector3(0.15,0.26,0.0),"Chest":Vector3(0.17,0.43,0.02),"Head":Vector3(0.105,0.25,0.103),
-		"ArmL":Vector3(0.064,0.29,-0.13),"ArmR":Vector3(0.064,0.29,-0.13),"ForearmL":Vector3(0.057,0.25,-0.12),"ForearmR":Vector3(0.057,0.25,-0.12),
-		"ThighL":Vector3(0.078,0.38,-0.18),"ThighR":Vector3(0.078,0.38,-0.18),"ShinL":Vector3(0.068,0.35,-0.17),"ShinR":Vector3(0.068,0.35,-0.17)}
+		"ArmL":Vector3(0.073,0.29,-0.13),"ArmR":Vector3(0.073,0.29,-0.13),"ForearmL":Vector3(0.06,0.34,-0.15),"ForearmR":Vector3(0.06,0.34,-0.15),
+		"ThighL":Vector3(0.089,0.38,-0.18),"ThighR":Vector3(0.089,0.38,-0.18),"ShinL":Vector3(0.076,0.35,-0.17),"ShinR":Vector3(0.076,0.35,-0.17)}
 	for name: String in definitions:
 		var spec: Vector3 = definitions[name]
 		var physical := PhysicalBone3D.new()
@@ -293,7 +276,20 @@ func _build_ragdoll() -> void:
 		physical.set("bone_name",name)
 		physical.body_offset = Transform3D(Basis.IDENTITY,Vector3(0,spec.z,0))
 		physical.joint_offset = Transform3D(Basis.IDENTITY,Vector3(0,-spec.z,0))
-		physical.joint_type = PhysicalBone3D.JOINT_TYPE_NONE if name=="Pelvis" else PhysicalBone3D.JOINT_TYPE_PIN
+		# Hinge Z is the flexion axis. Cone X follows the limb.
+		if name.begins_with("Shin") or name.begins_with("Forearm"):
+			physical.joint_type = PhysicalBone3D.JOINT_TYPE_HINGE
+			physical.joint_rotation = Vector3(0,PI/2,0)
+			physical.set("joint_constraints/angular_limit_enabled",true)
+			physical.set("joint_constraints/angular_limit_lower",-125 if name.begins_with("Shin") else -8)
+			physical.set("joint_constraints/angular_limit_upper",8 if name.begins_with("Shin") else 125)
+		elif name != "Pelvis":
+			physical.joint_type = PhysicalBone3D.JOINT_TYPE_CONE
+			physical.joint_rotation = Vector3(0,0,PI/2)
+			physical.set("joint_constraints/swing_span",32 if name in ["Chest","Head"] else 72)
+			physical.set("joint_constraints/twist_span",38)
+		physical.linear_damp = 0.35
+		physical.angular_damp = 2.0
 		physical.mass = 6.0 if name in ["Chest","Pelvis"] else 2.0
 		physical.collision_layer = 0
 		physical.collision_mask = 1
@@ -304,6 +300,22 @@ func _build_ragdoll() -> void:
 		collider.shape = capsule
 		physical.add_child(collider)
 		collider.owner = _root
+		# Extend the same rigid body over projecting equipment and boot toes.
+		if name == "Chest" or name.begins_with("Shin") or name == "Head":
+			var extra := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			if name == "Chest":
+				box.size = Vector3(0.20,0.32,0.124)
+				extra.position = Vector3(0,-0.058,0.20)
+			elif name == "Head":
+				box.size = Vector3(0.165,0.115,0.084)
+				extra.position = Vector3(0,0,-0.12)
+			else:
+				box.size = Vector3(0.14,0.117,0.258)
+				extra.position = Vector3(0,-0.279,-0.042)
+			extra.shape = box
+			physical.add_child(extra)
+			extra.owner = _root
 
 
 func _socket(bone: String, name: String) -> BoneAttachment3D:
@@ -408,10 +420,6 @@ func _loft_mesh(parent: Node3D,name: String,profile: Array,tile: String,sides: i
 # Offset alternating panels at compressed rings, keeping joint boundaries planar.
 func _cloth_point(profile: Array, row: int, i: int, sides: int, boxy: bool, tile: String) -> Vector3:
 	var p := _ring(profile[row],i,sides,boxy)
-	if _sleeve_side != 0.0:
-		var cap := smoothstep(-0.09,0.045,p.y)
-		p.y -= p.x * _sleeve_side * cap * 0.42
-		p.x -= _sleeve_side * 0.035 * cap
 	if boxy or tile not in ["suit","pants"] or row == 0 or row == profile.size()-1:
 		return p
 	var theta := TAU * float(i)/sides
@@ -517,13 +525,12 @@ func _tri(surface: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,tile: String,ua:
 
 
 func _front_depth(x: float,y: float) -> float:
-	for i in range(JACKET.size()-1):
-		var a: Vector4 = JACKET[i]
-		var b: Vector4 = JACKET[i+1]
-		if y<=b.x:
-			var ring := a.lerp(b,clampf(inverse_lerp(a.x,b.x,y),0,1))
-			return ring.z*sqrt(maxf(0.0,1-pow(x/maxf(ring.y,0.01),2.0)))-ring.w
-	return JACKET[-1].z
+	var origin := Vector3(x,y,-0.4)
+	var depth := 0.0
+	for i in range(0,_chest_faces.size(),3):
+		var hit = Geometry3D.segment_intersects_triangle(origin,Vector3(x,y,0),_chest_faces[i],_chest_faces[i+1],_chest_faces[i+2])
+		if hit != null: depth = maxf(depth,-hit.z)
+	return depth
 
 
 func _ribbon(parent: Node3D,name: String,points: Array,width: float,tile: String) -> void:
@@ -535,7 +542,7 @@ func _ribbon(parent: Node3D,name: String,points: Array,width: float,tile: String
 		var across: Vector2 = (points[-1]-points[0]).normalized().orthogonal()*width*0.5
 		var corners: Array[Vector3]=[]
 		for point: Vector2 in [a-across,a+across,b+across,b-across]:
-			corners.append(Vector3(point.x,point.y,-_front_depth(point.x,point.y)-(0.021 if tile=="reflective" else 0.010)))
+			corners.append(Vector3(point.x,point.y,-_front_depth(point.x,point.y)-(0.011 if tile=="belt" else 0.004)))
 		# Reverse the usual front-facing quad because the front of this worker is -Z.
 		_quad(surface,corners[0],corners[3],corners[2],corners[1],tile,Vector2.ZERO,Vector2.DOWN,Vector2.ONE,Vector2.RIGHT)
 	var instance:=_mesh(parent,name,surface.commit(),tile)

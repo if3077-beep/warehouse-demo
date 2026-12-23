@@ -2,6 +2,13 @@ extends RefCounted
 
 const Catalog = preload("res://art/assets/catalog.gd")
 const Palette = preload("res://warehouse_palette.gd")
+# Keep original assets independent of the generated CC0 catalogue.
+const ORIGINAL := {
+	"b3_compressor":"空气压缩机", "b3_diesel":"柴油发电机", "b3_overpack":"污染物密封桶",
+	"b3_pallet_jack":"液压托盘车", "b3_roll_cage":"运输笼", "b3_eyewash":"洗眼器",
+	"b3_switchgear":"配电柜", "b3_wash_booth":"冲洗舱", "b3_floodlight":"工作灯",
+	"b3_sample_case":"样本箱",
+}
 const GRID_STEP := 0.25
 
 var _models: Dictionary = {}
@@ -15,6 +22,13 @@ func _init(palette: Palette = null) -> void:
 
 
 func descriptor(id: String) -> Dictionary:
+	if ORIGINAL.has(id):
+		var kind := "decoration"
+		if id in ["b3_overpack","b3_roll_cage","b3_sample_case"]:
+			kind = "container"
+		elif id in ["b3_switchgear","b3_compressor","b3_diesel"]:
+			kind = "equipment"
+		return {"path":"res://art/assets/original/"+id+".glb","source":"original","yaw":0,"kind":kind}
 	return Catalog.MODELS.get(id, {})
 
 
@@ -123,15 +137,27 @@ func _industrial_material(original: StandardMaterial3D, source: String) -> Stand
 	material.metallic = 0.14
 	material.metallic_specular = 0.28
 	material.normal_scale = 0.32
-	if source == "psx":
+	if source == "original":
+		material.albedo_texture = preload("res://art/assets/original/enamel.png")
+		material.albedo_color = Color("#d0cfca")
+		material.roughness = 0.79
+		material.metallic = 0.18
+	elif source == "psx":
 		if ResourceLoader.exists(texture_path):
 			material.albedo_texture = load(texture_path) as Texture2D
 		material.albedo_color = Color("#c8c9bf")
 		if "wood" in name or "concrete" in name:
 			material.metallic = 0.0
 			material.roughness = 0.96
-		elif "steel" in name or "rust" in name:
-			material.metallic = 0.22
+		elif "steel" in name:
+			material.metallic = 0.38
+			material.roughness = 0.43
+			material.metallic_specular = 0.42
+		elif "rust" in name:
+			material.metallic = 0.17
+			material.roughness = 0.69
+		elif name in ["tex_medical","tex_electronics","tex_military_olive","tex_hazard_red"]:
+			material.roughness = 0.54
 	else:
 		if "Glass" in name:
 			material.albedo_color = Color("#48585b")
@@ -139,7 +165,7 @@ func _industrial_material(original: StandardMaterial3D, source: String) -> Stand
 		else:
 			material.albedo_color = Color("#aeb6ae")
 		material.metallic = 0.09
-		material.roughness = 0.93
-		material.metallic_specular = 0.22
+		material.roughness = 0.24 if "Glass" in name else 0.61
+		material.metallic_specular = 0.48 if "Glass" in name else 0.32
 	_materials[key] = material
 	return material

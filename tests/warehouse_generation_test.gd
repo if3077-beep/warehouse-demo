@@ -176,7 +176,10 @@ func _check_scene(seed: int) -> void:
 		event.pressed = true
 		game.call("_unhandled_input", event)
 		_expect(root.get_camera_3d() == world.cameras[slot], "seed %d camera %d switches" % [seed, slot])
+	var grade: ShaderMaterial = game.get("_grade")
+	_expect(grade.get_shader_parameter("visor") == false,"monitor bypasses visor")
 	game.call("_leave_monitor")
+	_expect(grade.get_shader_parameter("visor") == true,"exploration restores visor")
 
 	for index in world.objectives.size():
 		var objective: StaticBody3D = world.objectives[index]
@@ -250,6 +253,14 @@ func _check_art(game: Node, world: Node3D, player: CharacterBody3D) -> void:
 	_expect(room_batches == layout.rooms.size(), "one local decoration chunk per room")
 	_expect(mesh_batches < room_batches * 20, "decorative geometry stays grouped into material batches")
 	var placed: Dictionary = art.get("placed_models")
+	if layout.seed_value == 17:
+		var library = art.get("assets")
+		for id in library.ORIGINAL:
+			_expect(placed.has(id), "industrial sample placement "+id)
+			var mesh: ArrayMesh = library.visual_mesh(id)
+			_expect(mesh.get_faces().size() > 0 and mesh.get_faces().size() <= 6000,"mesh budget "+id)
+			_expect(absf(mesh.get_aabb().position.y)<0.002,"bottom pivot "+id)
+			_expect(mesh.surface_get_material(0).albedo_texture != null,"industrial atlas "+id)
 	var placements := 0
 	for amount: int in placed.values():
 		placements += amount
@@ -269,6 +280,18 @@ func _check_art(game: Node, world: Node3D, player: CharacterBody3D) -> void:
 		_expect(material.albedo_texture != null and material.albedo_texture.get_width() == 256, "original low-res palette loaded")
 		_expect(material.normal_enabled and material.normal_texture != null and material.roughness_texture != null, "surface texture channels loaded")
 
+	var finishes := {}
+	for surface: StandardMaterial3D in [palette.floor, palette.damp_floor, palette.damp_wall, palette.tread, palette.steel, palette.enamel]:
+		var mask := surface.roughness_texture
+		_expect(mask != null and mask.get_size() == Vector2(256,256),"architectural finish mask")
+		finishes[mask] = true
+	_expect(finishes.size() == 6,"distinct architectural roughness maps")
+	_expect(palette.steel.metallic > palette.rust.metallic,"brushed steel and oxidation differ")
+	var drawn := {}
+	for mesh: MeshInstance3D in world.find_children("*","MeshInstance3D",true,false):
+		drawn[mesh.material_override] = true
+	_expect(drawn.has(palette.sealed_slab) and drawn.has(palette.wet_slab),"floor shaders survive room batching")
+	_expect(palette.wet_slab.get_shader_parameter("finish") == palette.damp_floor.roughness_texture,"wet mask bound")
 	_expect(palette.wear.albedo_texture.get_width() == 1024, "shared padded wear atlas imported")
 	var environment: Environment = world.get("_room_environment")
 	_expect(environment.ssao_enabled and environment.fog_enabled and environment.glow_enabled, "environment effects configured")
@@ -280,12 +303,14 @@ func _check_art(game: Node, world: Node3D, player: CharacterBody3D) -> void:
 	_expect(torch.get_parent() == camera and torch.rotation.is_zero_approx() and torch.shadow_enabled, "single shadow-casting spotlight follows camera")
 	_expect(torch.get_child_count() == 0, "flashlight has no overlapping spotlights")
 	player.call("set_flashlight", true)
+	_expect(game.get("_grade").get_shader_parameter("light_level") > 0.0,"torch exposure active")
 	_expect(torch.visible and not near_fill.visible and not haze.visible, "flashlight replaces blackout fill")
 	player.call("set_local_mist", true)
 	_expect(haze.visible, "flashlight scatters in local mist")
 	for monitor: Camera3D in world.get("cameras"):
 		_expect(not monitor.get_cull_mask_value(20), "monitor excludes first-person haze")
 	player.call("set_flashlight", false)
+	_expect(game.get("_grade").get_shader_parameter("light_level") == 0.0,"no shadow lift during blackout")
 	_expect(not torch.visible and near_fill.visible and not haze.visible, "blackout fill restored when torch is switched off")
 	player.call("set_local_mist", false)
 	_expect(not world.get("facility_lights_on") and not palette.lamp_red.emission_enabled, "blackout starts dark")

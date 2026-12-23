@@ -33,7 +33,7 @@ static func _rest(weight: float) -> Dictionary:
 		pose["Thigh"+side] = Vector3(6+sign_x*2,0,sign_x*4)
 		pose["Shin"+side] = Vector3(-12,0,0)
 		pose["Foot"+side] = Vector3(6-sign_x*2,-sign_x*9,-sign_x*4)
-		pose["Arm"+side] = Vector3(-4+sign_x*weight*2,0,sign_x*7)
+		pose["Arm"+side] = Vector3(-4+sign_x*weight*2,0,sign_x*4)
 		pose["Forearm"+side] = Vector3(18+sign_x*2,0,0)
 		pose["Hand"+side] = Vector3(0,sign_x*54,0)
 	return pose

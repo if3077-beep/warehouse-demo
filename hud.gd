@@ -3,8 +3,8 @@ extends CanvasLayer
 const Layout = preload("res://warehouse_layout.gd")
 
 const TEXT := Color("#eaf2f0")
-const MUTED := Color("#a1b5b7")
-const ACCENT := Color("#93dfcf")
+const MUTED := Color("#c5cec8")
+const ACCENT := Color("#f3cb78")
 const PANEL := Color(0.045, 0.07, 0.085, 0.93)
 
 var _root: Control
@@ -33,6 +33,9 @@ func setup(layout: Layout) -> void:
 	typeface.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC"])
 	var skin := Theme.new()
 	skin.default_font = typeface
+	skin.set_color("font_shadow_color","Label",Color(0.01,0.01,0.02,0.9))
+	skin.set_constant("shadow_offset_y","Label",2)
+	skin.set_constant("shadow_outline_size","Label",1)
 	_root.theme = skin
 	add_child(_root)
 
@@ -121,7 +124,16 @@ func _panel(anchor: Vector2, bounds: Rect2) -> VBoxContainer:
 	box.bg_color = PANEL
 	box.border_color = Color("#355357")
 	box.set_border_width_all(1)
-	box.set_corner_radius_all(6)
+	if anchor.y == 0.0:
+		box.bg_color = Color(0.033,0.037,0.043,0.46)
+		box.set_border_width_all(0)
+		box.border_color = Color("#dbac5d")
+		if anchor.x == 0.0:
+			box.border_width_left = 3
+		else:
+			box.border_width_right = 3
+	else:
+		box.set_corner_radius_all(6)
 	box.content_margin_left = 16
 	box.content_margin_top = 12
 	box.content_margin_right = 16

@@ -78,7 +78,10 @@ static func _storage(art, point: Vector3, basis: Basis, variant: int) -> void:
 		_place(art, "psx_metal_shelf", point, basis, Vector3(side * 0.65, 0, 0), Vector3(1.26, 2.45, 0.95))
 	_place(art, "psx_wooden_crate", point, basis, Vector3(-0.75, 0.213, -0.05), Vector3(0.57, 0.57, 0.56), 0.06)
 	_place(art, "psx_military_ammo_box", point, basis, Vector3(0.72, 0.213, 0.02), Vector3(0.63, 0.44, 0.45), -0.12)
-	_place(art, "psx_toolbox_red", point, basis, Vector3(-0.79, 0.942, 0.04), Vector3(0.44, 0.24, 0.28), 0.11)
+	if art.room_code in ["A6","N1"]:
+		_place(art, "b3_sample_case", point, basis, Vector3(-0.79, 0.942, 0.04), Vector3.ZERO, 0.11)
+	else:
+		_place(art, "psx_toolbox_red", point, basis, Vector3(-0.79, 0.942, 0.04), Vector3(0.44, 0.24, 0.28), 0.11)
 	if variant % 2 == 0:
 		_place(art, "q_prop_crate3", point, basis, Vector3(0.85, 0.942, -0.05), Vector3(0.43, 0.38, 0.43), -0.10)
 		_place(art, "psx_gas_can", point, basis, Vector3(0.42, 1.67, -0.02), Vector3(0.22, 0.37, 0.18), 0.10)
@@ -145,6 +148,6 @@ static func _service_cabinet(art, point: Vector3, basis: Basis, variant: int) ->
 	_place(art, "psx_metal_locker", point, basis, Vector3(-0.44, 0, -0.27), Vector3(0.62, 1.95, 0.62), 0.0, true)
 	_place(art, "psx_filing_cabinet", point, basis, Vector3(0.20, 0, -0.27), Vector3(0.48, 1.32, 0.62), 0.0, true)
 	_place(art, "psx_medkit", point, basis, Vector3(-0.44, 1.95, -0.27), Vector3(0.34, 0.30, 0.18), 0.12)
-	var barrel := "psx_oil_barrel_rust" if variant % 2 == 0 else "psx_oil_barrel_red"
+	var barrel := "b3_overpack"
 	art.place_pushable(barrel, point + basis * Vector3(0.43, 0, 0.48), Vector3.ZERO, basis)
 	art.floor_shadow(point, Vector2(1.8, 1.7))

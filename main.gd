@@ -16,6 +16,7 @@ const SPAWN := Vector3(0, 0.04, 3.14)
 
 var _warehouse: Warehouse
 var _player: Explorer
+var _grade: ShaderMaterial
 var _hud: Overlay
 var _target: Object
 var _carried: StaticBody3D
@@ -42,7 +43,10 @@ func _ready() -> void:
 	_player.position = SPAWN
 	add_child(_player)
 
-	add_child(ScreenStyle.instantiate())
+	var screen := ScreenStyle.instantiate()
+	add_child(screen)
+	_grade = screen.get_node("SceneGrade").material
+	_player.illumination_changed.connect(func(level: float): _grade.set_shader_parameter("light_level",level))
 	_hud = Overlay.new()
 	_hud.layer = 2
 	add_child(_hud)
@@ -63,7 +67,22 @@ func _spawn_worker_preview() -> void:
 		_warehouse.place_preview_workers()
 
 
+var _fall_requested := false
+
+
 func _physics_process(_delta: float) -> void:
+	if _fall_requested:
+		_fall_requested = false
+		if not _completed and _camera_index < 0 and (_player.fallen or _player.is_on_floor()):
+			if _carried != null:
+				_drop()
+			if _carried == null:
+				_player.toggle_fall()
+				_target = null
+	if _player.fallen:
+		_hud.exploration(_warehouse.room_name_at(_player.position),false,_warehouse.facility_lights_on,Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+		_hud.prompt("V   回到倒地前的位置起身")
+		return
 	if _completed or _camera_index >= 0:
 		return
 
@@ -90,6 +109,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _completed:
 		return
 
+	var keypress: bool = event is InputEventKey and event.pressed and not event.echo
+	if keypress and event.physical_keycode == KEY_V and _camera_index < 0 and (_player.fallen or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED):
+		_fall_requested = true
+		return
+	if _player.fallen:
+		if event.is_action_pressed("ui_cancel"):
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_player.capture_mouse()
+		return
+
 	if event.is_action_pressed("facility_lights"):
 		var enabled := not _warehouse.facility_lights_on
 		_warehouse.set_facility_lights(enabled)
@@ -112,7 +142,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_player.capture_mouse()
 		return
 
-	if event.is_action_pressed("ui_cancel"):
+	if keypress and event.physical_keycode == KEY_B:
+		_toggle_preview_falls()
+	elif event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event.is_action_pressed("flashlight"):
 		_player.set_flashlight(not _player.flashlight.visible)
@@ -120,6 +152,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		_drop()
 	elif event.is_action_pressed("interact"):
 		_interact()
+
+
+func _toggle_preview_falls() -> void:
+	for worker in _warehouse.preview_workers:
+		if worker.collision_layer == 0 and worker.global_position.distance_to(_player.global_position) < 0.65:
+			_notify("离队友远一点再按 B 起身")
+			return
+	for worker in _warehouse.preview_workers:
+		var model := worker.get_node("BioRecoveryWorker") as Explorer.Worker
+		if model.ragdoll.is_simulating_physics():
+			model.stop_ragdoll()
+			worker.collision_layer = 1
+		else:
+			worker.collision_layer = 0
+			model.start_ragdoll(worker.global_basis*Vector3(5,1,16))
 
 
 func _look_target() -> Object:
@@ -167,6 +214,7 @@ func _interact() -> void:
 
 
 func _select_camera(index: int) -> void:
+	_grade.set_shader_parameter("visor", false)
 	_camera_index = index
 	_last_camera = index
 	_warehouse.cameras[index].make_current()
@@ -175,6 +223,7 @@ func _select_camera(index: int) -> void:
 
 
 func _leave_monitor() -> void:
+	_grade.set_shader_parameter("visor", true)
 	_camera_index = -1
 	_player.camera.make_current()
 	_player.active = true

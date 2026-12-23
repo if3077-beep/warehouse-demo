@@ -2,6 +2,10 @@ extends RefCounted
 
 var concrete := textured("concrete_weathered", Color("#c4c6c2"), 0.68, 0.95, 0.0, 0.31)
 var floor := textured("floor_worn", Color("#a9afaf"), 0.48, 0.96, 0.0, 0.38)
+var damp_floor := textured("floor_worn", Color("#8c999e"), 0.48, 1.0, 0.0, 0.19)
+var damp_wall := textured("concrete_weathered", Color("#b2bbbc"), 0.68, 1.0, 0.0, 0.25)
+var sealed_slab: ShaderMaterial
+var wet_slab: ShaderMaterial
 var ceiling := textured("concrete_weathered", Color("#8d989b"), 0.72, 0.96, 0.0, 0.24)
 var enamel := textured("enamel_chipped", Color("#849b9a"), 0.78, 0.89, 0.18, 0.31)
 var door := textured("enamel_chipped", Color("#afa083"), 0.68, 0.89, 0.16, 0.28)
@@ -21,6 +25,45 @@ var lamp_warm := flat(Color("#e9d0a4"), 0.95)
 var lamp_red := flat(Color("#b75648"), 1.18)
 var wear := decal("wear_atlas", Color.WHITE)
 var mist := decal("mist_soft", Color(0.61, 0.72, 0.70, 0.15), false)
+
+
+# Blender data maps modulate specular width. Keep the dry mineral surfaces diffuse.
+func _init() -> void:
+	_finish(floor,preload("res://art/warehouse/slab_sealed.png"),0.0,0.36)
+	_finish(damp_floor,preload("res://art/warehouse/slab_damp.png"),0.0,0.55)
+	_finish(damp_wall,preload("res://art/warehouse/wall_seepage.png"),0.0,0.38)
+	_finish(tread,preload("res://art/warehouse/plate_wear.png"),0.42,0.45)
+	_finish(steel,preload("res://art/warehouse/mill_finish.png"),0.53,0.46)
+	for paint in [enamel,door,cold]:
+		_finish(paint,preload("res://art/warehouse/paint_seal.png"),0.16,0.46)
+	sealed_slab = _slab(floor,false)
+	wet_slab = _slab(damp_floor,true)
+	door.roughness = 0.85
+	cold.roughness = 0.90
+	hazard.roughness = 0.54
+	rust.metallic = 0.12
+	rust.metallic_specular = 0.22
+	screen.roughness = 0.24
+	screen.metallic_specular = 0.48
+
+
+static func _slab(base: StandardMaterial3D, damp: bool) -> ShaderMaterial:
+	var surface := ShaderMaterial.new()
+	surface.shader = preload("res://warehouse_slab.gdshader")
+	surface.set_shader_parameter("aggregate",base.albedo_texture)
+	surface.set_shader_parameter("grain",base.normal_texture)
+	surface.set_shader_parameter("finish",base.roughness_texture)
+	surface.set_shader_parameter("tint",Vector3(base.albedo_color.r,base.albedo_color.g,base.albedo_color.b))
+	surface.set_shader_parameter("frequency",base.uv1_scale.x)
+	surface.set_shader_parameter("damp",1.0 if damp else 0.0)
+	return surface
+
+
+static func _finish(surface: StandardMaterial3D, mask: Texture2D, metal: float, specular: float) -> void:
+	surface.roughness_texture = mask
+	surface.roughness = 1.0
+	surface.metallic = metal
+	surface.metallic_specular = specular
 
 
 static func flat(tint: Color, emission: float = 0.0) -> StandardMaterial3D:

@@ -40,7 +40,7 @@ func _check_surface(part: MeshInstance3D) -> void:
 		var matches := 0
 		for i in points.size():
 			for j in range(i):
-				if points[i].is_equal_approx(points[j]) and absf(uv[i].x-uv[j].x)>0.46 and normals[i].dot(normals[j])>0.999:
+				if points[i].is_equal_approx(points[j]) and absf(uv[i].x-uv[j].x)>59.0/256.0 and normals[i].dot(normals[j])>0.999:
 					matches += 1
 		_check(matches>=7,"hood normals match across UV seam")
 

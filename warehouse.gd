@@ -29,7 +29,7 @@ var _shadow_update_time := 0.0
 var _palette := Palette.new()
 var _art: Art
 var _wall := _palette.concrete
-var _floor := _palette.floor
+var _floor: Material = _palette.sealed_slab
 var _roof := _palette.ceiling
 var _door_paint := _palette.door
 var _steel := _palette.enamel
@@ -64,13 +64,13 @@ func build(map_layout: Layout = null) -> void:
 	add_child(_art)
 
 	for cell: Vector2i in layout.rooms:
-		_art.begin_room(cell, layout.seed_value)
+		_art.begin_room(cell, layout.seed_value, layout.code(cell))
 		_build_room(cell)
 		if cell == Vector2i.ZERO:
 			_build_depot()
 		_art.decorate_room(layout, cell)
 		_art.finish_room()
-	_ceiling_lights.append_array(_art.emergency_lights)
+	_ceiling_lights.append_array(_art.fixture_lights)
 	_build_objective(layout.objective_rooms[0], layout.objective_offsets[layout.objective_rooms[0]], "蓝色冷藏箱", Color("#3997c9"))
 	_build_objective(layout.objective_rooms[1], layout.objective_offsets[layout.objective_rooms[1]], "黄色样本箱", Color("#d6a343"))
 	for cell in layout.camera_rooms:
@@ -194,7 +194,11 @@ func _build_room(cell: Vector2i) -> void:
 	var size := Layout.ROOM_SIZE
 	var half := size * 0.5
 	var code: String = layout.rooms[cell].left(2)
-	var floor_surface := _tread if code in ["C4", "N5", "E2"] else _floor
+	var floor_surface := _floor
+	if code in ["C4","N5","E2"]:
+		floor_surface = _tread
+	elif code in Art.MIST_ROOM_CODES or code == "N1":
+		floor_surface = _palette.wet_slab
 	_solid(center + Vector3(0, -0.12, 0), Vector3(size, 0.24, size), floor_surface)
 	_solid(center + Vector3(0, WALL_HEIGHT + 0.1, 0), Vector3(size, 0.2, size), _roof)
 
@@ -221,18 +225,23 @@ func _build_room(cell: Vector2i) -> void:
 			var candidate := center + Vector3(quadrant.x * 2.25, 0, quadrant.y * 2.25)
 			if _furnish_group(candidate, Prefabs.primary_group(code)):
 				break
+	if code == "N1" and not layout.objective_offsets.has(cell):
+		for x: float in [2.28,-2.28]:
+			if _place_original("b3_wash_booth",center+Vector3(x,0,-2.15),-signf(x)*PI/2):
+				_place_original("b3_overpack",center+Vector3(x,0,-1.11),-signf(x)*PI/2)
+				break
 	_place_trolley(cell, center, code)
 	var lamp_position := center + Vector3(0, WALL_HEIGHT - 0.16, 0)
 	if code in ["S0", "A1", "A4", "B2", "W2", "C4", "N1", "N5"] or layout.profiles[cell] == Layout.Profile.HALL:
 		var color := Color("#c3d9e4") if cell.x >= 1 else Color("#efd5ab")
 		_ceiling_light(lamp_position, color, 1.83 if code == "S0" else 1.62, true)
 		if code in ["A4", "A6", "B2"]:
-			_ceiling_light(lamp_position + Vector3(1.85, 0, -1.68), Color("#e7cda6"), 0.78, false)
+			_ceiling_light(lamp_position + Vector3(1.85, 0, -1.68), Color("#efc591"), 1.04, false)
 	elif code in ["E1", "E2", "N3", "W4"]:
 		var tint := Color("#b6ced9") if cell.x >= 1 else Color("#d8c6a6")
 		_ceiling_light(lamp_position, tint, 0.93, false)
 	elif code in ["A0", "W3", "B3", "N2", "C0", "C2", "C5", "E3"]:
-		_ceiling_light(lamp_position, Color("#a6c0cf"), 0.65, false)
+		_ceiling_light(lamp_position, Color("#b7d2e6"), 1.21, true)
 
 
 func _place_trolley(cell: Vector2i, center: Vector3, code: String) -> void:
@@ -266,12 +275,23 @@ func _build_partitions(cell: Vector2i, center: Vector3) -> void:
 			continue
 		var middle := (a + b) * 0.5
 		var delta := b - a
-		var wall := _solid(center + Vector3(middle.x, WALL_HEIGHT * 0.5, middle.y),
-			Vector3(delta.length() + 0.24, WALL_HEIGHT, 0.24), _wall)
+		# Keep the original overlapping collision caps, but butt straight visual
+		# sections together. Coplanar faces double the additive shadow pass.
+		var wall := StaticBody3D.new()
+		wall.position = center + Vector3(middle.x, WALL_HEIGHT * 0.5, middle.y)
 		wall.rotation.y = atan2(-delta.y, delta.x)
-		_art.queue_wall_occluder(wall.position, Vector3(delta.length() + 0.24, WALL_HEIGHT, 0.24), wall.basis)
-		_mesh_box(Vector3(0, 0.395 - WALL_HEIGHT * 0.5, 0),
-			Vector3(delta.length() + 0.24, 0.79, 0.29), _steel, wall)
+		add_child(wall)
+		_box_collision(wall,Vector3(delta.length()+0.24,WALL_HEIGHT,0.24))
+		var prev := a - outline[posmod(index-1,outline.size())]
+		var next := outline[(index+2)%outline.size()] - b
+		var left := 0.0 if prev.normalized().dot(delta.normalized()) > 0.9999 else 0.12
+		var right := 0.0 if next.normalized().dot(delta.normalized()) > 0.9999 else 0.12
+		var width := delta.length()+left+right
+		var shift := Vector3.RIGHT*((right-left)*0.5)
+		var size := Vector3(width,WALL_HEIGHT,0.24)
+		_mesh_box(shift,size,_palette.damp_wall if has_local_mist(center) else _wall,wall)
+		_art.queue_wall_occluder(wall.transform*shift,size,wall.basis)
+		_mesh_box(shift+Vector3.UP*(0.395-WALL_HEIGHT*0.5),Vector3(width,0.79,0.29),_steel,wall,0.021)
 
 
 func _furnish_corridor(cell: Vector2i, center: Vector3) -> void:
@@ -349,12 +369,15 @@ func _door_dimensions(along: Vector3, span: float, height: float, depth: float) 
 func _wall_side(point: Vector3, along: Vector3, span: float) -> void:
 	_segment(point, along, span, 0.0, WALL_HEIGHT, 0.24, _wall)
 	var skirting := Vector3(span, 0.79, 0.29) if along.x != 0.0 else Vector3(0.29, 0.79, span)
-	_mesh_box(point + Vector3.UP * 0.395, skirting, _steel)
+	_mesh_box(point + Vector3.UP * 0.395, skirting, _steel, self, 0.021)
 
 
 func _segment(point: Vector3, along: Vector3, span: float, bottom: float, height: float, depth: float, surface: Material, bevel := 0.0) -> void:
 	var size := Vector3(span, height, depth) if along.x != 0.0 else Vector3(depth, height, span)
-	var body := _solid(point + Vector3.UP * (bottom + height * 0.5), size, surface, bevel)
+	var finish := surface
+	if surface == _wall and has_local_mist(point):
+		finish = _palette.damp_wall
+	var body := _solid(point + Vector3.UP * (bottom + height * 0.5), size, finish, bevel)
 	if surface == _wall:
 		_art.queue_wall_occluder(body.position, size, body.basis)
 
@@ -390,6 +413,18 @@ func _build_depot() -> void:
 	_sign("监控台", CONSOLE_POSITION + Vector3(0, 1.03, 0.47), Vector3.BACK, 0.0047, Color("#b5ded1"))
 
 
+func _place_original(id: String, point: Vector3, yaw := 0.0) -> bool:
+	var size := _art.assets.size_for(id)
+	var basis := Basis(Vector3.UP,yaw)
+	var extent := basis.x.abs()*size.x + basis.z.abs()*size.z
+	var footprint := Vector2(extent.x,extent.z)
+	if not _reserve_furnishing(point,footprint):
+		return false
+	_art.place_model(id,point,Vector3.ZERO,basis,true)
+	_art.floor_shadow(point,footprint+Vector2(0.34,0.34))
+	return true
+
+
 func _furnish_room(cell: Vector2i, center: Vector3, code: String) -> void:
 	match code:
 		"S0":
@@ -404,6 +439,11 @@ func _furnish_room(cell: Vector2i, center: Vector3, code: String) -> void:
 					_furnish_group(center + Vector3(2.02, 0, 2.50), "service", Basis(Vector3.UP, PI))
 			else:
 				_shelf(center + Vector3(2.16, 0, 2.0))
+			if code == "A6":
+				_place_original("b3_floodlight",center+Vector3(-2.64,0,-1.41),0.38)
+				_place_original("b3_compressor",center+Vector3(-2.48,0,1.84),PI/2)
+				_place_original("b3_pallet_jack",center+Vector3(2.05,0,2.58),-PI/2)
+				_place_original("b3_roll_cage",center+Vector3(2.32,0,1.51),-PI/2)
 		"B1", "B2", "C3":
 			_conveyor(center + Vector3(2.22, 0.0, -2.15))
 			_wooden_load(center + Vector3(-2.12, 0.0, 2.6))
@@ -416,6 +456,9 @@ func _furnish_room(cell: Vector2i, center: Vector3, code: String) -> void:
 			_pipe_bank(center + Vector3(3.52, 0, 2.18))
 		"W3", "C2", "E1", "E2", "N3":
 			_utility_bank(center + Vector3(-2.66, 0, -2.26))
+			if code in ["E1","E2","N3"]:
+				_place_original("b3_switchgear",center+Vector3(2.86,0,-2.21),-PI/2)
+				_place_original("b3_diesel",center+Vector3(-2.40,0,2.36),PI/2)
 			_pipe_bank(center + Vector3(3.52, 0, 2.18))
 		"A0", "C0", "B3", "N2", "C5", "E3":
 			_pipe_bank(center + Vector3(-3.52, 0, -2.14))
@@ -605,7 +648,7 @@ func _ceiling_light(point: Vector3, tint: Color, energy: float, casts_shadow: bo
 	var light := Lighting.industrial_spot(point - Vector3.UP * 0.075, tint, energy, false)
 	add_child(light)
 	_ceiling_lights.append(light)
-	if energy >= 1.0:
+	if energy >= 0.9:
 		light.add_child(Lighting.luminaire_bounce(tint, energy))
 	if casts_shadow:
 		_shadow_candidates.append(light)

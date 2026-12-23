@@ -1,8 +1,10 @@
 shader_type canvas_item;
 render_mode unshaded;
 
-uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_nearest;
-uniform float pixel_height : hint_range(240.0, 720.0, 1.0) = 600.0;
+uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+uniform float pixel_height : hint_range(240.0, 720.0, 1.0) = 418.0;
+uniform bool visor = true;
+uniform float light_level : hint_range(0.0,1.0) = 0.0;
 
 float grain_at(vec2 pixel, float frame) {
 	vec3 hash = fract(vec3(pixel.xyx) * 0.1031 + frame * vec3(0.028, 0.031, 0.027));
@@ -11,30 +13,43 @@ float grain_at(vec2 pixel, float frame) {
 }
 
 void fragment() {
-	vec2 display_size = 1.0 / SCREEN_PIXEL_SIZE;
-	vec2 sample_size = floor(display_size * min(1.0, pixel_height / display_size.y));
-	vec2 pixel = floor(SCREEN_UV * sample_size);
-	vec3 coarse = texture(scene_color, (pixel + 0.5) / sample_size).rgb;
-	vec3 base = mix(coarse, texture(scene_color, SCREEN_UV).rgb, 0.59);
-
-	float luminance = dot(base, vec3(0.2126, 0.7152, 0.0722));
-	vec3 graded = mix(vec3(luminance), base, 0.96);
-	graded += vec3(-0.004, 0.001, 0.006) * (1.0 - smoothstep(0.08, 0.48, luminance));
-	float midtones = smoothstep(0.045, 0.20, luminance) * (1.0 - smoothstep(0.50, 0.88, luminance));
-	graded += base * midtones * 0.12;
-
-	float grain = grain_at(pixel, floor(TIME * 12.0)) - 0.5;
-	vec3 dithered = floor(max(graded + grain * 0.012, vec3(0.0)) * 44.0 + 0.5) / 44.0;
-	graded = mix(graded, dithered, 0.35);
-
-	vec2 glow_step = SCREEN_PIXEL_SIZE * 5.0;
-	vec3 halo = max(texture(scene_color, SCREEN_UV + vec2(glow_step.x, 0.0)).rgb - 0.76, vec3(0.0));
-	halo += max(texture(scene_color, SCREEN_UV - vec2(glow_step.x, 0.0)).rgb - 0.76, vec3(0.0));
-	halo += max(texture(scene_color, SCREEN_UV + vec2(0.0, glow_step.y)).rgb - 0.76, vec3(0.0));
-	halo += max(texture(scene_color, SCREEN_UV - vec2(0.0, glow_step.y)).rgb - 0.76, vec3(0.0));
-	graded += halo * 0.075;
-
-	vec2 edge = SCREEN_UV * 2.0 - 1.0;
-	float falloff = 1.0 - 0.12 * smoothstep(0.33, 1.48, dot(edge, edge));
-	COLOR = vec4(max(graded * falloff, vec3(0.0)), 1.0);
+	vec2 p = SCREEN_UV*2.0-1.0;
+	vec2 grid = floor(min(1.0, pixel_height*SCREEN_PIXEL_SIZE.y)/SCREEN_PIXEL_SIZE);
+	vec2 cell = floor(SCREEN_UV*grid);
+	vec2 uv = (cell+0.5)/grid;
+	float rim = smoothstep(0.48,1.55,dot(p,p));
+	float lod = max(0.0,log2(1.0/(SCREEN_PIXEL_SIZE.y*pixel_height)));
+	vec3 raw = textureLod(scene_color,uv,0.0).rgb;
+	vec3 soft = textureLod(scene_color,SCREEN_UV,lod+rim*1.05).rgb;
+	vec3 color = mix(raw,soft,0.16+rim*0.56);
+	float luma = dot(color,vec3(0.25,0.66,0.09));
+	float light = visor ? light_level : 0.7;
+	float exposed = smoothstep(0.015,0.17,luma);
+	float mid = smoothstep(0.01,0.31,luma)*(1.0-smoothstep(0.42,0.94,luma));
+	// Blue-violet ambient fill and warm, slightly bleached painted surfaces.
+	color = mix(vec3(luma),color,0.76);
+	color += vec3(0.054,0.050,0.065)*light*(1.0-smoothstep(0.0,0.42,luma));
+	color += vec3(0.076,0.065,0.061)*mid*light;
+	color *= mix(vec3(0.97,0.987,1.035),vec3(1.08,1.018,0.955),smoothstep(0.13,0.71,luma));
+	vec3 spread = textureLod(scene_color,SCREEN_UV,lod+3.0).rgb;
+	vec3 veil = textureLod(scene_color,SCREEN_UV,lod+5.1).rgb;
+	color += max(spread-0.49,vec3(0.0))*0.44 + max(veil-0.29,vec3(0.0))*0.22;
+	color += veil*vec3(0.062,0.055,0.051)*light;
+	float grain = grain_at(cell,floor(TIME*10.0))-0.5;
+	color += grain*(0.003+0.016*exposed);
+	color = mix(color,floor(color*33.0+0.5)/33.0,0.30);
+	color *= 1.0-rim*0.17;
+	if (visor) {
+		// Moulded rubber seal and a diffuse reflection on its inside lip.
+		float brow = SCREEN_UV.y - (0.065 - 0.068*p.x*p.x + 0.048*pow(abs(p.x),8.0));
+		float bridge = 0.093*exp(-9.0*p.x*p.x)+0.042*pow(abs(p.x),6.0);
+		float chin = 1.0-SCREEN_UV.y-bridge;
+		float gap = min(chin,brow);
+		float lip = exp(-abs(gap+0.003)*74.0);
+		vec3 rubber = vec3(0.009,0.009,0.012)+lip*(0.043+0.69*veil)*mix(vec3(0.61,0.69,0.75),vec3(1.08,0.82,0.65),step(chin,brow));
+		float reflection = exp(-abs(chin+0.019)*46.0-10.0*p.x*p.x);
+		rubber += vec3(1.0,0.79,0.74)*reflection*min(0.68,light*0.18+veil.r*1.15);
+		color = mix(rubber,color,smoothstep(-0.014,0.031,gap));
+	}
+	COLOR = vec4(clamp(color,0.0,1.0),1.0);
 }

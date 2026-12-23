@@ -41,6 +41,21 @@ func _run():
 	var other=world.preview_workers[1]
 	var a=body.get_node("BioRecoveryWorker")
 	var b=other.get_node("BioRecoveryWorker")
+	if "surfaces" in OS.get_cmdline_user_args():
+		body.hide()
+		other.hide()
+		await _shot("warehouse",c+Vector3(-0.63,0,2.7),c+Vector3(0,0.67,-1.6),true,false)
+		for cell:Vector2i in world.layout.rooms:
+			if world.layout.code(cell)=="B3": c=Layout.center(cell)
+		await _shot("hall",c+Vector3(0,0,3.62),c+Vector3(0,1.46,-1.1),true,true)
+		await _shot("cold",c+Vector3(0,0,3.62),c+Vector3(0,1.46,-1.1),true,false)
+		await _shot("torch",c+Vector3(0,0,3.62),c+Vector3(0,1.46,-1.1),false,true)
+		await _shot("floor",c+Vector3(0.42,0,1.21),c+Vector3(-0.48,0,-0.70),true,false)
+		await _shot("glint",c+Vector3(-0.33,0,1.94),c+Vector3(0.12,0,1.04),true,false)
+		await _shot("water",c+Vector3(0.80,0,0.99),c+Vector3(0.28,0.0,0.27),true,false)
+		await _shot("wall",c+Vector3(-0.35,0,2.75),c+Vector3(1.2,0.87,0.20),true,true)
+		quit()
+		return
 	if "bench" in OS.get_cmdline_user_args():
 		a.set_motion(3,false,false,true)
 		b.set_motion(2,false,false,true)
@@ -64,7 +79,21 @@ func _run():
 	body.rotation.y=PI+0.18
 	a.set_look(-0.15,0.15)
 	other.rotation.y=-0.48
+	var extra := preload("res://art/characters/bio_recovery_worker.tscn").instantiate()
+	world.add_child(extra)
+	extra.position=c+Vector3(0.04,0,-2.52)
+	extra.rotation.y=PI-0.42
+	extra.set_look(0.06,0.25)
+	other.rotation.y=PI-0.59
+	await _shot("crew",c+Vector3(0,0,2.29),c+Vector3(0,1.09,-1.15),true,true)
+	extra.free()
+	other.rotation.y=-0.48
 	await _shot("lit",c+Vector3(0,0,1.1),c+Vector3(0,0.94,-1.05),true,true)
+	var hud=game.get("_hud")
+	hud.show()
+	hud.exploration(world.room_name_at(c),true,true,true)
+	await _shot("hud",c+Vector3(0,0,1.1),c+Vector3(0,0.94,-1.05),true,true)
+	hud.hide()
 	await _shot("pair",c+Vector3(0,0,1.15),c+Vector3(0,0.92,-1.05),false,true)
 	await _shot("face",body.position+Vector3(0.0,0,1.18),body.position+Vector3.UP*1.32,false,true)
 	a.set_tool_visible(false)
@@ -79,6 +108,13 @@ func _run():
 	body.rotation.y=PI+0.22
 	other.rotation.y=PI-0.5
 	await _shot("corridor",c+Vector3(0,0,1.63),c+Vector3(0,0.95,-0.55),true,false)
+	game._toggle_preview_falls()
+	for frame in 100:
+		await physics_frame
+	await _shot("fallen",c+Vector3(0,0,1.63),c+Vector3(0,0.22,-0.55),true,true)
+	game._toggle_preview_falls()
+	await _shot("catwalk",c+Vector3(0,0,3.62),c+Vector3(0,1.46,-1.1),true,true)
+	await _shot("angle",c+Vector3(-0.54,0,3.10),c+Vector3(0.12,1.68,-0.18),true,true)
 	await _shot("dark",c+Vector3(0,0,1.63),c+Vector3(0,0.95,-0.55),false,false)
 	await _shot("far",c+Vector3(0,0,4.6),c+Vector3(0,0.95,-0.55),false,true)
 	body.rotation.y=-PI/2
@@ -94,6 +130,20 @@ func _run():
 	await _shot("crouch",c+Vector3(0,0,1.65),c+Vector3(0,0.75,-0.55),false,true)
 	game.call("_pick_up",world.objectives[0])
 	await _shot("cargo",c+Vector3(0,0,1.65),c+Vector3(0,0.75,-0.55),true,true)
+	hud.show()
+	game.call("_select_camera",0)
+	await _shot("monitor",player.position,player.camera.global_position-player.camera.global_basis.z,true,true)
+	game.call("_leave_monitor")
+	player.position = c+Vector3(0,0.03,1.32)
+	player.rotation.y = 0
+	player.set_physics_process(true)
+	for frame in 12: await physics_frame
+	game._fall_requested = true
+	game.set_physics_process(true)
+	for frame in 100: await physics_frame
+	await process_frame
+	vp.get_texture().get_image().save_png(output.path_join("player_fall.png"))
+	print("PLAYER_FALL ",player.fallen)
 	quit()
 func _shot(title:String,eye:Vector3,target:Vector3,lights:bool,torch:bool):
 	world.set_facility_lights(lights)

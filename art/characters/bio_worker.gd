@@ -130,10 +130,16 @@ func install_equipment(module: String, equipment: PackedScene) -> bool:
 
 
 func start_ragdoll(impulse := Vector3.ZERO) -> void:
-	animator.stop()
+	if ragdoll.is_simulating_physics():
+		return
+	animator.pause()
+	_torch.hide()
+	_case.hide()
 	ragdoll.active = true
 	for bone: PhysicalBone3D in ragdoll.get_children():
 		bone.collision_layer = 2
+		bone.linear_velocity = Vector3.ZERO
+		bone.angular_velocity = Vector3.ZERO
 	ragdoll.physical_bones_start_simulation()
 	var chest := ragdoll.get_node_or_null("PhysicsChest") as PhysicalBone3D
 	if chest != null and not impulse.is_zero_approx():
@@ -146,7 +152,12 @@ func stop_ragdoll() -> void:
 	for bone: PhysicalBone3D in ragdoll.get_children():
 		bone.collision_layer = 0
 	rig.reset_bone_poses()
-	animator.play("idle")
+	_case.visible = _carrying
+	set_tool_visible(_torch_requested)
+	_action_until = 0
+	_motion = &"carry" if _carrying else &"idle"
+	animator.play(_motion)
+	animator.seek(0.0,true)
 
 
 func _process(delta: float) -> void:
@@ -187,8 +198,8 @@ func _update_footing() -> void:
 		if not grounded:
 			continue
 		var pose := rig.get_bone_global_pose(rig.find_bone("FootL" if i==0 else "FootR"))
-		var sole := pose * Vector3(0,-0.145,-0.046)
-		var height := sole.y - absf(pose.basis.z.y)*0.149 - absf(pose.basis.x.y)*0.095
+		var sole := pose * Vector3(0,-0.145,-0.043)
+		var height := sole.y - absf(pose.basis.z.y)*0.138 - absf(pose.basis.x.y)*0.073
 		lowest = minf(lowest,height)
 		stamp.position = Vector3(sole.x,0.033,sole.z)
 		stamp.rotation = Vector3(-PI/2,pose.basis.get_euler().y,0)

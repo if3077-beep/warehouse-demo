@@ -21,6 +21,8 @@ var _crouched := false
 var _hands: Array[Node3D] = []
 var _tool: Node3D
 var _guards: Array[Node3D] = []
+signal illumination_changed(level: float)
+
 var active := true
 var camera: Camera3D
 var flashlight: SpotLight3D
@@ -63,6 +65,19 @@ func _ready() -> void:
 	flashlight.shadow_caster_mask &= ~(1 << (BODY_LAYER-1))
 	camera.add_child(flashlight)
 	_create_beam_haze()
+	var contour := MeshInstance3D.new()
+	contour.name = "VisorContour"
+	contour.mesh = _beam_haze.mesh
+	contour.layers = _beam_haze.layers
+	contour.position.z = -0.12
+	contour.extra_cull_margin = 1.0
+	contour.ignore_occlusion_culling = true
+	contour.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ink := ShaderMaterial.new()
+	ink.shader = preload("res://visor_contour.gdshader")
+	ink.render_priority = -20
+	contour.material_override = ink
+	camera.add_child(contour)
 
 	# Very weak nearby fill keeps the floor and door shapes legible in a blackout.
 	near_visibility = OmniLight3D.new()
@@ -143,7 +158,7 @@ func _make_flashlight_beam() -> SpotLight3D:
 	light.spot_angle_attenuation = 5.0
 	light.light_energy = FLASHLIGHT_ENERGY
 	light.light_color = Color("#fff6e9")
-	light.light_specular = 0.18
+	light.light_specular = 0.30
 	light.shadow_enabled = true
 	light.shadow_bias = 0.065
 	light.shadow_normal_bias = 1.05
@@ -192,6 +207,7 @@ func set_local_mist(enabled: bool) -> void:
 
 
 func _refresh_local_lighting() -> void:
+	illumination_changed.emit(1.0 if _facility_lights_on else (0.65 if flashlight.visible else 0.0))
 	near_visibility.visible = not _facility_lights_on and not flashlight.visible
 	_beam_haze.visible = flashlight.visible and _local_mist
 
@@ -244,7 +260,45 @@ func _set_crouch(enabled: bool) -> void:
 	_collision.position.y = capsule.height/2
 
 
+var fallen := false
+var _saved_light := false
+
+
+func toggle_fall() -> void:
+	if fallen:
+		avatar.stop_ragdoll()
+		fallen = false
+		active = true
+		camera.transform = Transform3D.IDENTITY
+		camera.set_cull_mask_value(BODY_LAYER,false)
+		set_flashlight(_saved_light)
+		return
+	fallen = true
+	active = false
+	_saved_light = flashlight.visible
+	set_flashlight(false)
+	camera.set_cull_mask_value(BODY_LAYER,true)
+	# Keep the controller at the recovery point without trapping its own bones.
+	avatar.start_ragdoll(velocity*3.0 - global_basis.z*16.0 + global_basis.x*4.0)
+	avatar.ragdoll.physical_bones_add_collision_exception(get_rid())
+	velocity = Vector3.ZERO
+	_follow_fall()
+
+
+func _follow_fall() -> void:
+	var focus: Vector3 = avatar.ragdoll.get_node("PhysicsPelvis").global_position
+	focus.y = maxf(focus.y,global_position.y+0.35)
+	var offset := global_basis*Vector3(0.86,1.45,2.15)
+	var query := PhysicsRayQueryParameters3D.create(focus,focus+offset,1,[get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	camera.global_position = focus+offset if hit.is_empty() else hit.position-offset.normalized()*0.13
+	camera.look_at(focus)
+
+
 func _physics_process(delta: float) -> void:
+	if fallen:
+		_follow_fall()
+		return
 	var direction := Vector3.ZERO
 	if active and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")

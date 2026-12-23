@@ -17,10 +17,10 @@ static func create_environment(ambient_energy: float, low_light_camera: bool = f
 
 	environment.fog_enabled = true
 	environment.fog_mode = Environment.FOG_MODE_DEPTH
-	environment.fog_depth_begin = 4.4
-	environment.fog_depth_end = 27.0
-	environment.fog_depth_curve = 1.12
-	environment.fog_density = 0.33
+	environment.fog_depth_begin = 2.65
+	environment.fog_depth_end = 19.0
+	environment.fog_depth_curve = 0.93
+	environment.fog_density = 0.44
 	environment.fog_light_color = Color("#162430") if not low_light_camera else Color("#344744")
 	environment.fog_light_energy = 0.40
 
@@ -32,9 +32,9 @@ static func create_environment(ambient_energy: float, low_light_camera: bool = f
 
 
 static func apply_facility_state(environment: Environment, enabled: bool) -> void:
-	environment.ambient_light_energy = 0.185 if enabled else 0.032
-	environment.fog_light_color = Color("#293943") if enabled else Color("#0b131c")
-	environment.fog_light_energy = 0.57 if enabled else 0.30
+	environment.ambient_light_energy = 0.141 if enabled else 0.032
+	environment.fog_light_color = Color("#53626f") if enabled else Color("#0b131c")
+	environment.fog_light_energy = 0.49 if enabled else 0.30
 
 
 static func industrial_spot(point: Vector3, tint: Color, energy: float, casts_shadow: bool) -> SpotLight3D:
@@ -42,15 +42,16 @@ static func industrial_spot(point: Vector3, tint: Color, energy: float, casts_sh
 	light.position = point
 	light.rotation.x = -PI / 2.0
 	light.light_color = tint
-	light.light_energy = energy
-	light.light_specular = 0.36
+	light.light_energy = energy * 1.53
+	light.light_specular = 0.86
 	light.spot_range = 6.8
-	light.spot_angle = 57.0
+	light.spot_angle = 49.0
 	light.spot_attenuation = 0.96
-	light.spot_angle_attenuation = 1.05
+	light.spot_angle_attenuation = 1.33
 	light.shadow_enabled = casts_shadow
-	light.shadow_bias = 0.055
-	light.shadow_normal_bias = 0.40
+	light.shadow_bias = 0.065
+	light.shadow_normal_bias = 0.62
+	light.shadow_blur = 1.35
 	return light
 
 
@@ -60,10 +61,10 @@ static func luminaire_bounce(tint: Color, direct_energy: float) -> OmniLight3D:
 	var light := OmniLight3D.new()
 	light.position = Vector3(0, 0, -0.15)
 	light.light_color = tint.lerp(Color("#d2dbe1"), 0.28)
-	light.light_energy = minf(0.32, direct_energy * 0.18)
-	light.omni_range = 2.75
+	light.light_energy = minf(0.43, direct_energy * 0.25)
+	light.omni_range = 2.95
 	light.omni_attenuation = 1.48
-	light.light_specular = 0.17
+	light.light_specular = 0.09
 	light.shadow_enabled = false
 	return light
 
